@@ -30,8 +30,27 @@ export function setApiErrorHandler(handler: (e: ApiError) => void): void {
   onError = handler
 }
 
+let login: Promise<never> | undefined
+/**
+ * The access token. When the session has expired (Auth0 refuses the refresh token) this goes to the login page,
+ * which returns to the current page, and never resolves. Other errors, such as being offline, are thrown.
+ */
+export async function getToken(): Promise<string | undefined> {
+  try {
+    return await auth0.getAccessTokenSilently()
+  } catch (e) {
+    const code = (e as { error?: string } | null)?.error ?? ''
+    if (!['invalid_grant', 'missing_refresh_token', 'login_required'].includes(code)) throw e
+    // One redirect, however many requests find out at the same time.
+    login ??= auth0
+      .loginWithRedirect({ appState: { target: window.location.pathname + window.location.search } })
+      .then(() => new Promise<never>(() => {}))
+    return login
+  }
+}
+
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const token = await auth0.getAccessTokenSilently()
+  const token = await getToken()
   const qs = options.query ? toSearchParams(options.query).toString() : ''
   const url = `${base}${path}${qs ? `?${qs}` : ''}`
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` }

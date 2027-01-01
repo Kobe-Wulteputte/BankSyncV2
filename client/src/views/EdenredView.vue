@@ -6,6 +6,7 @@ import { useToast } from 'primevue/usetoast'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { importEdenred } from '@/api/banks'
+import { getToken } from '@/api/client'
 import type { EdenredImportResult } from '@/api/types'
 import { useLookupStore } from '@/stores/lookups'
 import { ACK, bookmarkletHref, isEdenredMessage } from '@/utils/edenredBookmarklet'
@@ -38,9 +39,11 @@ async function run(json: string) {
   }
 }
 
-// The bookmarklet resends until acknowledged; only the first copy is imported.
-function onMessage(e: MessageEvent) {
+// The bookmarklet resends until acknowledged; only the first copy is imported. Acknowledged after the login check,
+// so when that leaves for the login page the bookmarklet is still sending on return.
+async function onMessage(e: MessageEvent) {
   if (!isEdenredMessage(e)) return
+  await getToken()
   ;(e.source as Window | null)?.postMessage({ type: ACK }, e.origin)
   if (received) return
   received = true
