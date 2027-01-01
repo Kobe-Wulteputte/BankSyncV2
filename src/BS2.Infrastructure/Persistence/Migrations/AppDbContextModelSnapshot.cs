@@ -68,6 +68,12 @@ namespace BS2.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
                     b.Property<string>("LinkedIbans")
                         .HasColumnType("text")
                         .HasColumnName("linked_ibans");

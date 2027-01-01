@@ -1,3 +1,5 @@
+using BS2.Domain.Enums;
+
 namespace BS2.Domain.Entities;
 
 /// <summary>
@@ -31,6 +33,7 @@ public class Account
 
     public string? DisplayName { get; set; }
     public string Currency { get; set; } = "EUR";
+    public AssetKind Kind { get; set; }
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

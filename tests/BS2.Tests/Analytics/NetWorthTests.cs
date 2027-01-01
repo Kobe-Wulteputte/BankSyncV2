@@ -129,6 +129,26 @@ public class NetWorthTests
         Assert.Equal(1668, result.Months.Single(m => m.Month == "2026-02").Total); // 968 on the real account, 700 saved
     }
 
+    [Fact]
+    public async Task Real_estate_counts_from_its_first_value_and_is_split_off()
+    {
+        await using var db = TestDb.Create();
+        var real = TestDb.SeedAccount(db, bank: "Argenta");
+        var house = TestDb.SeedAccount(db, bank: "House");
+        house.BankConnection.Provider = BankProvider.Manual;
+        house.Kind = AssetKind.RealEstate;
+        db.AccountBalances.AddRange(
+            Balance(real, "2026-01-31", 300), Balance(real, "2026-02-28", 100), Balance(house, "2026-02-10", 1000), Balance(house, "2026-03-10", 1280));
+        await db.SaveChangesAsync();
+
+        var result = await Service(db).GetAsync();
+
+        Assert.Equal([("2026-01", 300m, false), ("2026-02", 1280m, false), ("2026-03", 1380m, false)], result.Months.Select(m => (m.Month, m.Total, m.Estimated)));
+        Assert.Equal([AssetKind.Cash, AssetKind.RealEstate], result.Kinds.Select(k => k.Kind));
+        Assert.Equal([300m, 100m, 100m], result.Kinds[0].Values);
+        Assert.Equal([0m, 1180m, 1280m], result.Kinds[1].Values);
+    }
+
     private static NetWorthService Service(AppDbContext db) =>
         new(db, new StaticCurrentUser(TestDb.UserId), new FixedClock(new DateTime(2026, 3, 15, 0, 0, 0, DateTimeKind.Utc)));
 

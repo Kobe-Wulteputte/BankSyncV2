@@ -45,6 +45,14 @@ public enum BankProvider
     Manual = 3
 }
 
+/// <summary>What an account holds; the net worth chart splits on it.</summary>
+public enum AssetKind
+{
+    Cash = 0,
+    RealEstate = 1,
+    Investment = 2
+}
+
 public enum ConnectionStatus
 {
     /// <summary>Configured but never authorized.</summary>

@@ -7,6 +7,8 @@ export type CategoryKind = 'Expense' | 'Income' | 'Transfer'
 export type ClassificationSource = 'None' | 'Ai' | 'Manual' | 'Import'
 export type TransactionSource = 'EnableBanking' | 'Edenred' | 'ExcelImport' | 'Manual'
 export type ClassificationTrigger = 'Sync' | 'Manual' | 'Import' | 'Backfill'
+/** What an account holds; the net worth chart splits on it. */
+export type AssetKind = 'Cash' | 'RealEstate' | 'Investment'
 export type BankProvider = 'EnableBanking' | 'Edenred' | 'Import' | 'Manual'
 export type ConnectionStatus = 'NotAuthorized' | 'Active' | 'Expired' | 'Revoked'
 export type SyncStatus = 'Running' | 'Succeeded' | 'PartiallySucceeded' | 'Failed'
@@ -117,6 +119,7 @@ export interface ManualAccountBody {
   amount: number
   /** Adds a zero balance on this day. */
   openedOn: DateString | null
+  kind: AssetKind
 }
 export interface UpdateAccountBody {
   displayName?: string | null
@@ -284,6 +287,7 @@ export interface NetWorthAccount {
   name: string
   bankName: string
   currency: string
+  kind: AssetKind
   /** Null when no balance is known yet. */
   balance: number | null
   balanceDate: DateString | null
@@ -296,6 +300,8 @@ export interface NetWorthAccount {
 export interface NetWorthAnalytics {
   total: number
   months: NetWorthMonth[]
+  /** `months` split by kind; `values` has one entry per month. Only kinds that have accounts. */
+  kinds: { kind: AssetKind; values: number[] }[]
   accounts: NetWorthAccount[]
 }
 

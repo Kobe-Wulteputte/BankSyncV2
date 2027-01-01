@@ -8,9 +8,13 @@ namespace BS2.Application.Analytics;
 
 /// <param name="Balance">Null when no balance is known for the account yet.</param>
 /// <param name="IsManual">The account was added by hand and has no bank behind it.</param>
-public sealed record NetWorthAccountDto(Guid AccountId, string Name, string BankName, string Currency, decimal? Balance, DateOnly? BalanceDate, bool IsManual, string[] LinkedIbans);
+public sealed record NetWorthAccountDto(
+    Guid AccountId, string Name, string BankName, string Currency, AssetKind Kind, decimal? Balance, DateOnly? BalanceDate, bool IsManual, string[] LinkedIbans);
 
-public sealed record NetWorthResult(decimal Total, NetWorthMonthDto[] Months, NetWorthAccountDto[] Accounts);
+/// <param name="Values">One value per month, in the order of <see cref="NetWorthResult.Months"/>.</param>
+public sealed record NetWorthKindDto(AssetKind Kind, decimal[] Values);
+
+public sealed record NetWorthResult(decimal Total, NetWorthMonthDto[] Months, NetWorthKindDto[] Kinds, NetWorthAccountDto[] Accounts);
 
 public sealed class NetWorthService(IAppDbContext db, ICurrentUser user, IClock clock)
 {
@@ -37,17 +41,22 @@ public sealed class NetWorthService(IAppDbContext db, ICurrentUser user, IClock 
         var counted = accounts.Where(a => a.Currency == TotalCurrency && balances.Contains(a.Id)).ToList();
         var flows = AssignTransactions(accounts, counted, transactions, balances);
         var series = accounts.Where(a => balances.Contains(a.Id))
-            .ToDictionary(a => a.Id, a => new NetWorthSeries(balances[a.Id].ToList(), flows[a.Id].Concat(LinkedTransfers(a)).ToList()));
+            .ToDictionary(a => a.Id, a => new NetWorthSeries(balances[a.Id].ToList(), flows[a.Id].Concat(LinkedTransfers(a)).ToList(), a.Kind != AssetKind.Cash));
 
         var today = clock.Today;
+        var all = counted.Select(a => series[a.Id]).ToList();
+        var monthEnds = NetWorthCalculator.MonthEnds(all, today);
         return new NetWorthResult(
             counted.Sum(a => NetWorthCalculator.ValueAt(series[a.Id], today)),
-            NetWorthCalculator.Months(counted.Select(a => series[a.Id]).ToList(), today),
+            NetWorthCalculator.Months(all, today),
+            counted.GroupBy(a => a.Kind).OrderBy(g => g.Key)
+                .Select(g => new NetWorthKindDto(g.Key, monthEnds.Select(day => g.Sum(a => NetWorthCalculator.ValueAt(series[a.Id], day))).ToArray()))
+                .ToArray(),
             accounts
                 .Where(a => a.BankConnection.Provider != BankProvider.Import)
-                .OrderBy(a => a.BankConnection.BankName).ThenBy(a => a.DisplayName ?? a.Identifier)
+                .OrderBy(a => a.Kind).ThenBy(a => a.BankConnection.BankName).ThenBy(a => a.DisplayName ?? a.Identifier)
                 .Select(a => new NetWorthAccountDto(
-                    a.Id, a.DisplayName ?? a.Identifier, a.BankConnection.BankName, a.Currency,
+                    a.Id, a.DisplayName ?? a.Identifier, a.BankConnection.BankName, a.Currency, a.Kind,
                     series.TryGetValue(a.Id, out var s) ? NetWorthCalculator.ValueAt(s, today) : null,
                     s is null ? null : LinkedTransfers(a).Select(t => t.Date).Append(s.Balances[^1].Date).Max(),
                     a.BankConnection.Provider == BankProvider.Manual, Iban.Split(a.LinkedIbans)))

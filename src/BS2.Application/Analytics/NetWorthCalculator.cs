@@ -3,7 +3,8 @@ namespace BS2.Application.Analytics;
 public readonly record struct DatedAmount(DateOnly Date, decimal Amount);
 
 /// <param name="Balances">Known balances, oldest first. Never empty.</param>
-public sealed record NetWorthSeries(IReadOnlyList<DatedAmount> Balances, IReadOnlyList<DatedAmount> Transactions);
+/// <param name="ZeroBefore">Worth nothing before the first known balance, e.g. a house before it was bought.</param>
+public sealed record NetWorthSeries(IReadOnlyList<DatedAmount> Balances, IReadOnlyList<DatedAmount> Transactions, bool ZeroBefore = false);
 
 /// <param name="Estimated">True when at least one account had no known balance around that point.</param>
 public sealed record NetWorthMonthDto(string Month, decimal Total, bool Estimated);
@@ -22,7 +23,7 @@ public static class NetWorthCalculator
     {
         var first = series.Balances[0];
         if (day < first.Date)
-            return first.Amount - series.Transactions.Where(t => t.Date > day && t.Date <= first.Date).Sum(t => t.Amount);
+            return series.ZeroBefore ? 0 : first.Amount - series.Transactions.Where(t => t.Date > day && t.Date <= first.Date).Sum(t => t.Amount);
 
         var known = series.Balances.Last(b => b.Date <= day);
         var value = known.Amount + Flow(known.Date, day);
@@ -36,7 +37,7 @@ public static class NetWorthCalculator
 
     private static bool IsEstimated(NetWorthSeries series, DateOnly day)
     {
-        if (day < series.Balances[0].Date) return true;
+        if (day < series.Balances[0].Date) return !series.ZeroBefore;
         var known = series.Balances.Last(b => b.Date <= day);
         return known.Date != day && Next(series, day) is { } next && next.Date.DayNumber - known.Date.DayNumber > MaxGapDays;
     }
@@ -44,20 +45,24 @@ public static class NetWorthCalculator
     private static DatedAmount? Next(NetWorthSeries series, DateOnly day) =>
         series.Balances.Where(b => b.Date > day).Select(b => (DatedAmount?)b).FirstOrDefault();
 
-    /// <summary>Month-end totals from the oldest data point up to <paramref name="today"/>.</summary>
-    public static NetWorthMonthDto[] Months(IReadOnlyCollection<NetWorthSeries> series, DateOnly today)
+    /// <summary>Every month end from the oldest data point on; the last one is <paramref name="today"/>.</summary>
+    public static DateOnly[] MonthEnds(IReadOnlyCollection<NetWorthSeries> series, DateOnly today)
     {
         if (series.Count == 0) return [];
 
         var start = series.SelectMany(s => s.Balances.Concat(s.Transactions)).Min(x => x.Date);
-        var months = new List<NetWorthMonthDto>();
+        var days = new List<DateOnly>();
         for (var m = new DateOnly(start.Year, start.Month, 1); m <= today; m = m.AddMonths(1))
         {
             var monthEnd = m.AddMonths(1).AddDays(-1);
-            var day = monthEnd < today ? monthEnd : today;
-            months.Add(new NetWorthMonthDto(
-                AnalyticsCalculator.MonthKey(m), series.Sum(s => ValueAt(s, day)), series.Any(s => IsEstimated(s, day))));
+            days.Add(monthEnd < today ? monthEnd : today);
         }
-        return months.ToArray();
+        return days.ToArray();
     }
+
+    /// <summary>Totals at every month end.</summary>
+    public static NetWorthMonthDto[] Months(IReadOnlyCollection<NetWorthSeries> series, DateOnly today) =>
+        MonthEnds(series, today)
+            .Select(day => new NetWorthMonthDto(AnalyticsCalculator.MonthKey(day), series.Sum(s => ValueAt(s, day)), series.Any(s => IsEstimated(s, day))))
+            .ToArray();
 }

@@ -107,6 +107,7 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         b.Property(x => x.IdentifierHash).HasMaxLength(64).IsRequired();
         b.Property(x => x.DisplayName).HasMaxLength(128);
         b.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+        b.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
         b.HasOne(x => x.BankConnection).WithMany(c => c.Accounts).HasForeignKey(x => x.BankConnectionId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.UserId, x.IdentifierHash }).IsUnique();
     }

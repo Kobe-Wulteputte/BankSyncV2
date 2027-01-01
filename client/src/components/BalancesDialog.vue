@@ -86,7 +86,9 @@ function removeAccount() {
 <template>
   <Dialog v-model:visible="visible" modal :header="account?.name ?? 'Balances'" :style="{ width: '28rem' }">
     <p class="small muted hint">
-      {{ account?.isManual
+      {{ account && account.kind !== 'Cash'
+        ? 'Add a new value now and then. Months in between are filled in, and it counts as 0 before the first value.'
+        : account?.isManual
         ? 'Add the balance now and then, for example after interest. Months in between are filled in.'
         : 'Add the balance from an old statement to correct the estimated history around and before that date.' }}
     </p>
@@ -107,7 +109,7 @@ function removeAccount() {
         <span v-else />
       </div>
     </div>
-    <form v-if="account?.isManual" class="ibans" @submit.prevent="saveIbans">
+    <form v-if="account?.isManual && account.kind !== 'RealEstate'" class="ibans" @submit.prevent="saveIbans">
       <label for="bd-ibans">IBAN</label>
       <InputText id="bd-ibans" v-model="ibans" fluid placeholder="BE68 5390 0754 7034" aria-describedby="bd-ibans-hint" />
       <Button type="submit" label="Save" severity="secondary" :loading="saving" :disabled="ibans === savedIbans" />

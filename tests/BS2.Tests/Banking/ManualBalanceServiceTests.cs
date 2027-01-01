@@ -2,6 +2,7 @@ using BS2.Application.Abstractions;
 using BS2.Application.Banking;
 using BS2.Application.Common;
 using BS2.Domain.Entities;
+using BS2.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -23,7 +24,7 @@ public class ManualBalanceServiceTests
         var sut = Sut(db);
 
         var account = await sut.CreateAccountAsync(new(" Spaarrekening ", "Argenta", D("2026-10-01"), 2500, D("2020-01-01")));
-        await sut.CreateAccountAsync(new("Second", "Argenta", D("2026-10-01"), 1, null));
+        await sut.CreateAccountAsync(new("Second", "Argenta", D("2026-10-01"), 1, null, AssetKind.RealEstate));
         await sut.SetAsync(account.Id, D("2026-10-04"), 2600.005m);
         await sut.SetAsync(account.Id, D("2026-10-04"), 2700);
 
@@ -32,7 +33,7 @@ public class ManualBalanceServiceTests
         await Assert.ThrowsAsync<ConflictException>(() => sut.CreateAccountAsync(new("spaarrekening", "argenta", D("2026-10-01"), 1, null)));
 
         await sut.DeleteAccountAsync(account.Id);
-        Assert.Equal("Second", (await db.Accounts.SingleAsync()).DisplayName);
+        Assert.Equal(("Second", AssetKind.RealEstate), ((await db.Accounts.SingleAsync()).DisplayName, (await db.Accounts.SingleAsync()).Kind));
         Assert.Single(db.AccountBalances);
         Assert.Single(db.BankConnections);
     }
@@ -76,6 +77,7 @@ public class ManualBalanceServiceTests
         await Assert.ThrowsAsync<ConflictException>(() => sut.DeleteAccountAsync(account.Id));
         await Assert.ThrowsAsync<ValidationException>(() => sut.SetAsync(account.Id, D("2026-10-06"), 1));
         await Assert.ThrowsAsync<ValidationException>(() => sut.CreateAccountAsync(new("", null, D("2026-10-01"), 1, null)));
+        await Assert.ThrowsAsync<ValidationException>(() => sut.CreateAccountAsync(new("House", null, D("2026-10-01"), 1, null, (AssetKind)9)));
         await Assert.ThrowsAsync<NotFoundException>(() => Sut(db, Guid.NewGuid()).SetAsync(account.Id, D("2020-01-01"), 1));
         await Assert.ThrowsAsync<NotFoundException>(() => Sut(db, Guid.NewGuid()).ListAsync(account.Id));
         Assert.Equal(10, (await db.AccountBalances.SingleAsync()).Amount);

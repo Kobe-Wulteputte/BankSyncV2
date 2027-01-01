@@ -5,12 +5,13 @@ import DataTable from 'primevue/datatable'
 import Skeleton from 'primevue/skeleton'
 import { computed, onMounted, ref } from 'vue'
 import { getNetWorth } from '@/api/analytics'
-import type { NetWorthAccount } from '@/api/types'
+import type { AssetKind, NetWorthAccount } from '@/api/types'
 import { VChart, type EChartsOption } from '@/charts'
 import BalancesDialog from '@/components/BalancesDialog.vue'
 import ManualAccountDialog from '@/components/ManualAccountDialog.vue'
 import StatTile from '@/components/StatTile.vue'
 import { useAsync, useDark, useMobile } from '@/composables'
+import { ASSET_KINDS } from '@/utils/assets'
 import { formatDate, formatMoney, formatMoneyCompact, formatMonth } from '@/utils/format'
 
 const dark = useDark()
@@ -30,6 +31,7 @@ function openBalances(a: NetWorthAccount) {
 }
 
 const months = computed(() => data.value?.months ?? [])
+const kinds = computed(() => data.value?.kinds ?? [])
 // Hides accounts without a balance or with 0. Those added by hand stay visible; this page is the only place to edit or delete them.
 const accounts = computed(() => (data.value?.accounts ?? []).filter((a) => a.balance || a.isManual))
 const hasEstimates = computed(() => months.value.some((m) => m.estimated))
@@ -52,7 +54,7 @@ const option = computed<EChartsOption>(() => {
   // The dashed line includes the known months next to estimated ones, so the two lines connect.
   const estimated = all.map((m, i) => (m.estimated || all[i - 1]?.estimated || all[i + 1]?.estimated ? m.total : null))
   const known = all.map((m) => (m.estimated ? null : m.total))
-  const line = { type: 'line' as const, showSymbol: all.length < 3, itemStyle: { color: '#4e79a7' } }
+  const line = { type: 'line' as const, showSymbol: all.length < 3, itemStyle: { color: dark.value ? '#e4e4e7' : '#3f3f46' }, z: 3 }
   return {
     backgroundColor: 'transparent',
     tooltip: {
@@ -60,16 +62,26 @@ const option = computed<EChartsOption>(() => {
       confine: mobile.value,
       formatter: (params) => {
         const m = all[(Array.isArray(params) ? params[0] : params)?.dataIndex ?? -1]
-        return m ? `<b>${formatMonth(m.month)}</b>${m.estimated ? ' (estimated)' : ''}<br/>${formatMoney(m.total)}` : ''
+        if (!m) return ''
+        const parts = kinds.value.length < 2 ? [] : kinds.value.map((k) => {
+          const { label, color } = ASSET_KINDS[k.kind]
+          return `<br/><span style="color:${color}">●</span> ${label}: ${formatMoney(k.values[all.indexOf(m)])}`
+        })
+        return `<b>${formatMonth(m.month)}</b>${m.estimated ? ' (estimated)' : ''}<br/>${formatMoney(m.total)}${parts.join('')}`
       },
     },
-    legend: { bottom: 0, show: hasEstimates.value },
-    grid: mobile.value ? { left: 52, right: 12, top: 16, bottom: 50 } : { left: 90, right: 20, top: 20, bottom: 50 },
+    legend: { bottom: 0, show: hasEstimates.value || kinds.value.length > 1 },
+    grid: mobile.value ? { left: 52, right: 12, top: 16, bottom: kinds.value.length > 1 ? 72 : 50 } : { left: 90, right: 20, top: 20, bottom: 50 },
     xAxis: { type: 'category', boundaryGap: false, data: all.map((m) => formatMonth(m.month)) },
     yAxis: { type: 'value', axisLabel: { formatter: (v: number) => (mobile.value ? formatMoneyCompact(v) : formatMoney(v)) } },
     series: [
+      // One colored band per kind, stacked up to the net worth line.
+      ...kinds.value.map(({ kind, values }) => ({
+        type: 'line' as const, name: ASSET_KINDS[kind].label, stack: 'kinds', stackStrategy: 'all' as const, data: values, symbol: 'none',
+        itemStyle: { color: ASSET_KINDS[kind].color }, lineStyle: { width: 0 }, areaStyle: { opacity: 0.45 },
+      })),
       ...(hasEstimates.value ? [{ ...line, name: 'Estimated', data: estimated, lineStyle: { type: 'dashed' as const } }] : []),
-      { ...line, name: 'Net worth', data: known, areaStyle: { opacity: 0.15 } },
+      { ...line, name: 'Net worth', data: known },
     ],
   }
 })
@@ -102,7 +114,7 @@ const option = computed<EChartsOption>(() => {
     <button v-for="a in accounts" :key="a.accountId" type="button" class="list-item between tappable" @click="openBalances(a)">
       <span style="min-width: 0">
         <strong class="truncate">{{ a.name }}</strong>
-        <span class="small muted">{{ a.bankName }}{{ a.balanceDate ? ` · ${formatDate(a.balanceDate)}` : '' }}</span>
+        <span class="small muted">{{ a.kind === 'Cash' ? a.bankName : ASSET_KINDS[a.kind].label }}{{ a.balanceDate ? ` · ${formatDate(a.balanceDate)}` : '' }}</span>
       </span>
       <span v-if="a.balance !== null" class="amount">{{ formatMoney(a.balance, a.currency) }}</span>
       <span v-else class="small muted nowrap">No balance</span>
@@ -113,6 +125,7 @@ const option = computed<EChartsOption>(() => {
       <template #empty><div class="empty">No accounts</div></template>
       <Column header="Account" field="name" />
       <Column header="Bank" field="bankName" />
+      <Column header="Type"><template #body="{ data: a }">{{ ASSET_KINDS[a.kind as AssetKind].label }}</template></Column>
       <Column header="Balance date"><template #body="{ data: a }">{{ formatDate(a.balanceDate) }}</template></Column>
       <Column header="Balance" body-class="right" header-class="right">
         <template #body="{ data: a }">

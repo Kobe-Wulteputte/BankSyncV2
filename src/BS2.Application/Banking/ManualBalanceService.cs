@@ -76,6 +76,7 @@ public sealed class ManualBalanceService(IAppDbContext db, ICurrentUser currentU
         if (name.Length is 0 or > 128) throw new ValidationException("name", "Name is required, at most 128 characters.");
         var bankName = string.IsNullOrWhiteSpace(request.BankName) ? name : request.BankName.Trim();
         if (bankName.Length > 128) throw new ValidationException("bankName", "Bank name is at most 128 characters.");
+        if (!Enum.IsDefined(request.Kind)) throw new ValidationException("kind", "Type must be Cash, RealEstate or Investment.");
         Validate("date", request.Date);
         Validate(request.Amount);
         if (request.OpenedOn is { } opened)
@@ -103,7 +104,7 @@ public sealed class ManualBalanceService(IAppDbContext db, ICurrentUser currentU
         var account = new Account
         {
             Id = Guid.NewGuid(), UserId = userId, BankConnectionId = connection.Id, BankConnection = connection,
-            Identifier = name, IdentifierHash = hash, DisplayName = name, Currency = "EUR", CreatedAt = now, UpdatedAt = now
+            Identifier = name, IdentifierHash = hash, DisplayName = name, Currency = "EUR", Kind = request.Kind, CreatedAt = now, UpdatedAt = now
         };
         db.Accounts.Add(account);
         db.AccountBalances.Add(new AccountBalance { AccountId = account.Id, Date = request.Date, Amount = decimal.Round(request.Amount, 2), RecordedAt = now, IsManual = true });

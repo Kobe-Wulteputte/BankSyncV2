@@ -45,6 +45,8 @@ Plain columns: amount, currency, dates, category, reimbursed, external ids, bank
 
 A manual account can have linked IBANs (`accounts.linked_ibans`). A transaction on another account with one of them as counterparty then counts for the manual account too, with the opposite sign. Nothing is stored for it, so editing the transaction corrects both. Interest still needs a balance entered by hand.
 
+Every account has a kind (`AssetKind`: cash, real estate, investment); the chart shows one color per kind. Real estate and investments count as 0 before their first known value, because they were not owned yet. Cash walks back instead.
+
 ## Income / expense rules
 
 `TransactionRules.IsExpense`: amount < 0 and category kind != Transfer. `IsIncome`: amount > 0 and kind != Transfer. Uncategorized rows count by sign. Reimbursed rows are included unless the filter excludes them.

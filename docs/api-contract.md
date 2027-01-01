@@ -43,7 +43,7 @@ Every list/analytics endpoint accepts these. Omitted = not applied.
 `GET /api/accounts` → `AccountDto[]`
 `AccountDto = { id, bankConnectionId, bankName, identifier, displayName, currency, isActive, transactionCount }`
 `PUT /api/accounts/{id}` body `{ displayName?, isActive }` → `AccountDto` (`displayName` omitted/null = keep, `""` = clear)
-`POST /api/accounts/manual` body `{ name, bankName?, date, amount, openedOn? }` → 201 `AccountDto`. An EUR account without a bank connection (`provider: "Manual"`). `openedOn` adds a zero balance on that day.
+`POST /api/accounts/manual` body `{ name, bankName?, date, amount, openedOn?, kind?: "Cash"|"RealEstate"|"Investment" }` → 201 `AccountDto`. An EUR account without a bank connection (`provider: "Manual"`). `openedOn` adds a zero balance on that day.
 `DELETE /api/accounts/{id}` → 204, manual accounts without transactions only (else 409)
 `PUT /api/accounts/{id}/linked-ibans` body `{ ibans: string[] }` → 204, manual accounts only. Replaces the list; transfers between these IBANs and the user's other accounts move the balance (409 when another account has the IBAN)
 `GET /api/accounts/{id}/balances` → `[{ date, amount, isManual }]` newest first
@@ -96,7 +96,7 @@ All accept the common filter. `Transfer`-kind categories are always excluded fro
 
 `GET /api/analytics/summary` → `{ transactionCount, unclassifiedCount, firstDate, lastDate, lastSyncAt }` (counts/dates honour the common filter; `lastSyncAt` is user-wide)
 
-`GET /api/analytics/net-worth` (ignores the common filter) → `{ total, months: [{ month, total, estimated }], accounts: [{ accountId, name, bankName, currency, balance, balanceDate, isManual, linkedIbans }] }`. Active accounts only; `total` and `months` cover EUR accounts. Months are month-end values (the current month: today). `estimated` = no known balance around that month, so worked out from the stored transactions. `balance: null` = no balance known for that account.
+`GET /api/analytics/net-worth` (ignores the common filter) → `{ total, months: [{ month, total, estimated }], kinds: [{ kind, values: decimal[] }], accounts: [{ accountId, name, bankName, currency, kind, balance, balanceDate, isManual, linkedIbans }] }`. Active accounts only; `total` and `months` cover EUR accounts. Months are month-end values (the current month: today). `estimated` = no known balance around that month, so worked out from the stored transactions. `kinds` splits `months` by account kind, one value per month in the same order. `balance: null` = no balance known for that account.
 
 ## Banks
 
