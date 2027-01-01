@@ -30,8 +30,8 @@ function openBalances(a: NetWorthAccount) {
 }
 
 const months = computed(() => data.value?.months ?? [])
-// Accounts added by hand stay visible without a balance; this page is the only place to edit or delete them.
-const accounts = computed(() => (data.value?.accounts ?? []).filter((a) => a.balance !== null || a.isManual))
+// Hides accounts without a balance or with 0. Those added by hand stay visible; this page is the only place to edit or delete them.
+const accounts = computed(() => (data.value?.accounts ?? []).filter((a) => a.balance || a.isManual))
 const hasEstimates = computed(() => months.value.some((m) => m.estimated))
 const hasOtherCurrency = computed(() => accounts.value.some((a) => a.balance !== null && a.currency !== 'EUR'))
 const emptyText = computed(() => (error.value ? 'Could not load net worth' : 'No balances yet. Run a sync to fetch them.'))
