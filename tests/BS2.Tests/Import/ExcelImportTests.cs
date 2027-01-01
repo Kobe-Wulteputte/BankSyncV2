@@ -100,8 +100,9 @@ public class ExcelImportTests
         var r = await svc.ImportAsync(Workbook());
 
         Assert.Equal(5, r.Rows);
-        Assert.Equal(4, r.Imported);
-        Assert.Equal(1, r.SkippedDuplicates);
+        Assert.Equal(5, r.Imported); // both rows with id A1: a split payment
+        Assert.Equal(0, r.SkippedDuplicates);
+        Assert.Equal(-1m, (await db.Transactions.SingleAsync(t => t.ExternalId == "A1#2")).Amount);
         Assert.Equal(1, r.GroupsCreated);
         Assert.Equal(2, r.AccountsCreated); // CARD_PAYMENT and REVOLUT_REVOGB21 both resolve to Revolut
         Assert.Equal(1, r.CategoriesCreated);
@@ -126,6 +127,19 @@ public class ExcelImportTests
         Assert.Equal(0, again.Updated);
         Assert.Equal(5, again.SkippedDuplicates);
         Assert.Equal(0, again.AccountsCreated);
+    }
+
+    [Fact]
+    public async Task Repeated_id_is_skipped_when_a_sync_already_stored_the_whole_payment()
+    {
+        var userId = Guid.NewGuid();
+        var (svc, db) = Setup(userId);
+        db.Transactions.Add(new Transaction { Id = Guid.NewGuid(), UserId = userId, AccountId = Guid.NewGuid(), Source = TransactionSource.EnableBanking, ExternalId = "A1", Amount = -13.5m });
+        await db.SaveChangesAsync();
+
+        await svc.ImportAsync(Workbook());
+
+        Assert.Equal(-13.5m, (await db.Transactions.SingleAsync(t => t.ExternalId.StartsWith("A1"))).Amount);
     }
 
     private static MemoryStream SingleRow(string bank, decimal amount, string account, string id)
