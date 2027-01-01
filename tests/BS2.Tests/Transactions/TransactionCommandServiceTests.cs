@@ -1,3 +1,4 @@
+using System.Text.Json;
 using BS2.Application.Abstractions;
 using BS2.Application.Common;
 using BS2.Application.Transactions;
@@ -243,12 +244,25 @@ public class TransactionCommandServiceTests
     {
         var (db, tx, _, _) = await Seed();
         await using var _ = db;
-        TransactionInput Input(decimal amount = -1m, string? name = "Shop", Guid? account = null) =>
-            new(new DateOnly(2026, 1, 1), account ?? tx.AccountId, amount, null, name, null, null, null, null, false, null);
+        TransactionInput Input(string? name = "Shop", Guid? account = null) =>
+            new(new DateOnly(2026, 1, 1), account ?? tx.AccountId, -1m, null, name, null, null, null, null, false, null);
 
-        await Assert.ThrowsAsync<ValidationException>(() => Service(db).CreateAsync(Input(amount: 0)));
         await Assert.ThrowsAsync<ValidationException>(() => Service(db).CreateAsync(Input(name: " ")));
         await Assert.ThrowsAsync<ValidationException>(() => Service(db).CreateAsync(Input(account: Guid.NewGuid())));
         await Assert.ThrowsAsync<NotFoundException>(() => Service(db).UpdateAsync(Guid.NewGuid(), Input()));
+    }
+
+    [Fact]
+    public async Task Update_accepts_a_zero_amount_but_not_a_missing_one()
+    {
+        var (db, tx, _, _) = await Seed();
+        await using var _ = db;
+
+        var updated = await Service(db).UpdateAsync(tx.Id, new TransactionInput(
+            tx.Date, tx.AccountId, 0m, null, "Shop", null, null, 1, null, false, null));
+
+        Assert.Equal(0m, updated.Amount);
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<TransactionInput>(
+            """{ "date": "2026-02-01", "accountId": "00000000-0000-0000-0000-000000000001", "counterpartyName": "Shop" }""", JsonSerializerOptions.Web));
     }
 }
