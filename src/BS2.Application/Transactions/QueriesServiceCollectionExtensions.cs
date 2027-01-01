@@ -13,6 +13,7 @@ public static class QueriesServiceCollectionExtensions
         services.AddScoped<TransactionQueryService>();
         services.AddScoped<TransactionCommandService>();
         services.AddScoped<AnalyticsService>();
+        services.AddScoped<NetWorthService>();
         services.AddScoped<CategoryService>();
         services.AddScoped<CategoryClassService>();
         services.AddScoped<GroupService>();

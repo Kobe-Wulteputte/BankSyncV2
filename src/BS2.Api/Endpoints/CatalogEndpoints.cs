@@ -54,6 +54,28 @@ public static class CatalogEndpoints
         accounts.MapGet("/", async (AccountService service, CancellationToken ct) => Results.Ok(await service.ListAsync(ct)));
         accounts.MapPut("/{id:guid}", async (Guid id, UpdateAccountRequest request, AccountService service, CancellationToken ct) =>
             Results.Ok(await service.UpdateAsync(id, request, ct)));
+        accounts.MapPost("/manual", async (CreateManualAccountRequest request, ManualBalanceService service, CancellationToken ct) =>
+        {
+            var created = await service.CreateAccountAsync(request, ct);
+            return Results.Created($"/api/accounts/{created.Id}", created);
+        });
+        accounts.MapDelete("/{id:guid}", async (Guid id, ManualBalanceService service, CancellationToken ct) =>
+        {
+            await service.DeleteAccountAsync(id, ct);
+            return Results.NoContent();
+        });
+        accounts.MapGet("/{id:guid}/balances", async (Guid id, ManualBalanceService service, CancellationToken ct) =>
+            Results.Ok(await service.ListAsync(id, ct)));
+        accounts.MapPut("/{id:guid}/balances/{date}", async (Guid id, DateOnly date, SetBalanceRequest request, ManualBalanceService service, CancellationToken ct) =>
+        {
+            await service.SetAsync(id, date, request.Amount, ct);
+            return Results.NoContent();
+        });
+        accounts.MapDelete("/{id:guid}/balances/{date}", async (Guid id, DateOnly date, ManualBalanceService service, CancellationToken ct) =>
+        {
+            await service.DeleteAsync(id, date, ct);
+            return Results.NoContent();
+        });
 
         return api;
     }

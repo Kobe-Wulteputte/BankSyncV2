@@ -32,6 +32,7 @@ const nav = [
   { name: 'income', label: 'Income', icon: 'pi pi-chart-bar' },
   { name: 'yearly', label: 'Yearly', icon: 'pi pi-chart-line' },
   { name: 'savings', label: 'Savings', icon: 'pi pi-wallet', tab: 'Savings' },
+  { name: 'net-worth', label: 'Net worth', icon: 'pi pi-money-bill' },
   { name: 'cashflow', label: 'Cash flow', icon: 'pi pi-arrow-right-arrow-left' },
   { name: 'transactions', label: 'Transactions', icon: 'pi pi-list', tab: 'Transactions' },
   { name: 'banks', label: 'Banks', icon: 'pi pi-building-columns' },

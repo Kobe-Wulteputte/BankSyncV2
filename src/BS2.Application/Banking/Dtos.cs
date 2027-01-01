@@ -42,6 +42,13 @@ public sealed record UpsertBankConnectionRequest(
 /// <summary><see cref="DisplayName"/>: null keeps the current value, an empty string clears it.</summary>
 public sealed record UpdateAccountRequest(string? DisplayName, bool IsActive);
 
+public sealed record AccountBalanceDto(DateOnly Date, decimal Amount, bool IsManual);
+
+public sealed record SetBalanceRequest(decimal Amount);
+
+/// <summary>An account without a bank connection. <see cref="OpenedOn"/> adds a zero balance on that day, so history does not start at today's value.</summary>
+public sealed record CreateManualAccountRequest(string? Name, string? BankName, DateOnly Date, decimal Amount, DateOnly? OpenedOn);
+
 public sealed record StartAuthorizationResult(string Url, string State, DateTime ExpiresAt);
 
 public sealed record CompleteAuthorizationRequest(string? Code, string? State);

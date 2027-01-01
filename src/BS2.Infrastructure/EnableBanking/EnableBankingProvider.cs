@@ -1,3 +1,4 @@
+using System.Globalization;
 using BS2.Application.Abstractions;
 using BS2.Application.Common;
 using BS2.Domain.Entities;
@@ -14,6 +15,9 @@ public sealed class EnableBankingProvider(
     IAccountsService accountsService,
     ILogger<EnableBankingProvider> logger) : IBankingProvider
 {
+    /// <summary>Booked before available: an available balance can include an overdraft limit.</summary>
+    private static readonly string[] BalanceTypePreference = ["ITBD", "CLBD", "XPCD", "ITAV", "CLAV"];
+
     public async Task<IReadOnlyList<ProviderBank>> GetBanksAsync(string country, CancellationToken ct)
     {
         var response = await generalService.GetASPSPsAsync(new GetASPSPsRequest { Country = country }, ct);
@@ -177,6 +181,25 @@ public sealed class EnableBankingProvider(
         return transactions;
     }
 
+    public async Task<ProviderBalance?> GetBalanceAsync(string accountId, string currency, CancellationToken ct)
+    {
+        var response = await accountsService.GetBalancesAsync(accountId, ct);
+        if (response.Error != null)
+            throw new BankingProviderException($"Could not fetch balance for account {accountId}: {response.Error.Message}");
+
+        var balances = response.Data?.Balances ?? [];
+        var best = balances
+            .Where(b => b.BalanceAmount?.Currency == currency && BalanceTypePreference.Contains(b.BalanceType))
+            .MinBy(b => Array.IndexOf(BalanceTypePreference, b.BalanceType));
+
+        logger.LogInformation("Account {AccountId}: bank returned balance types [{Types}], using {Type}.",
+            accountId, string.Join(", ", balances.Select(b => $"{b.BalanceType} {b.BalanceAmount?.Currency}")), best?.BalanceType ?? "none");
+
+        return decimal.TryParse(best?.BalanceAmount?.Amount, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount)
+            ? new ProviderBalance(amount, TransactionMapper.ParseDate(best.ReferenceDate))
+            : null;
+    }
+
     /// <summary>
     /// An IBAN is normalized so it compares against configured IBANs; anything else is kept verbatim
     /// as a label (PayPal identifies accounts by email, which normalization would mangle).
@@ -187,6 +210,7 @@ public sealed class EnableBankingProvider(
         var identifier = normalized.Length > 0 ? normalized : (fallback ?? "").Trim();
         if (identifier.Length == 0) return null;
 
-        return new ProviderAccount(uid, identifier, normalized.Length > 0, name, currency ?? "EUR");
+        // PayPal reports XXX (ISO 4217 "no currency") because one account holds several.
+        return new ProviderAccount(uid, identifier, normalized.Length > 0, name, currency is null or "XXX" ? "EUR" : currency);
     }
 }

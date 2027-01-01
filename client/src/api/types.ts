@@ -7,7 +7,7 @@ export type CategoryKind = 'Expense' | 'Income' | 'Transfer'
 export type ClassificationSource = 'None' | 'Ai' | 'Manual' | 'Import'
 export type TransactionSource = 'EnableBanking' | 'Edenred' | 'ExcelImport' | 'Manual'
 export type ClassificationTrigger = 'Sync' | 'Manual' | 'Import' | 'Backfill'
-export type BankProvider = 'EnableBanking' | 'Edenred' | 'Import'
+export type BankProvider = 'EnableBanking' | 'Edenred' | 'Import' | 'Manual'
 export type ConnectionStatus = 'NotAuthorized' | 'Active' | 'Expired' | 'Revoked'
 export type SyncStatus = 'Running' | 'Succeeded' | 'PartiallySucceeded' | 'Failed'
 
@@ -103,6 +103,20 @@ export interface AccountDto {
   currency: string
   isActive: boolean
   transactionCount: number
+}
+export interface AccountBalance {
+  date: DateString
+  amount: number
+  /** False when the bank reported it; those cannot be changed. */
+  isManual: boolean
+}
+export interface ManualAccountBody {
+  name: string
+  bankName: string | null
+  date: DateString
+  amount: number
+  /** Adds a zero balance on this day. */
+  openedOn: DateString | null
 }
 export interface UpdateAccountBody {
   displayName?: string | null
@@ -257,6 +271,30 @@ export interface SavingsAnalytics {
   totalExpenses: number
   totalSavings: number
   months: SavingsMonth[]
+}
+
+export interface NetWorthMonth {
+  month: string
+  total: number
+  /** No known balance around this month; worked out from the transactions. */
+  estimated: boolean
+}
+export interface NetWorthAccount {
+  accountId: Guid
+  name: string
+  bankName: string
+  currency: string
+  /** Null when no balance is known yet. */
+  balance: number | null
+  balanceDate: DateString | null
+  /** Added by hand, no bank connection. */
+  isManual: boolean
+}
+/** `total` and `months` cover EUR accounts only. */
+export interface NetWorthAnalytics {
+  total: number
+  months: NetWorthMonth[]
+  accounts: NetWorthAccount[]
 }
 
 export interface SummaryAnalytics {

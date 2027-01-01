@@ -105,6 +105,17 @@ public class EnableBankingProviderTests
         Assert.Equal([null, "same"], accounts.RequestedKeys);
     }
 
+    [Fact]
+    public async Task GetBalance_prefers_booked_over_available_in_the_account_currency()
+    {
+        static Balance B(string type, string amount, string currency = "EUR") =>
+            new() { BalanceType = type, BalanceAmount = new AmountDetails { Amount = amount, Currency = currency }, ReferenceDate = "2026-10-02" };
+        var provider = Provider(accounts: new FakeAccountsService { Balances = [B("ITAV", "1500.00"), B("ITBD", "9.00", "USD"), B("CLBD", "-12.34")] });
+
+        Assert.Equal(new ProviderBalance(-12.34m, new DateOnly(2026, 10, 2)), await provider.GetBalanceAsync("acc", "EUR", CancellationToken.None));
+        Assert.Null(await provider.GetBalanceAsync("acc", "GBP", CancellationToken.None));
+    }
+
     private static GetTransactionsResponse Page(string? key, int count) => new()
     {
         ContinuationKey = key,
@@ -146,6 +157,10 @@ public class EnableBankingProviderTests
     {
         private int _index;
         public List<string?> RequestedKeys { get; } = [];
+        public Balance[] Balances { get; init; } = [];
+
+        public Task<ApiResponse<GetBalancesResponse>> GetBalancesAsync(string accountId, CancellationToken cancellationToken) =>
+            Task.FromResult(new ApiResponse<GetBalancesResponse> { Data = new GetBalancesResponse { Balances = Balances } });
 
         public Task<ApiResponse<GetTransactionsResponse>> GetTransactionsAsync(GetTransactionsRequest request, CancellationToken cancellationToken)
         {

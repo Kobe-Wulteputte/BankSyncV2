@@ -12,6 +12,7 @@ public interface IAppDbContext
     DbSet<TransactionGroup> TransactionGroups { get; }
     DbSet<BankConnection> BankConnections { get; }
     DbSet<Account> Accounts { get; }
+    DbSet<AccountBalance> AccountBalances { get; }
     DbSet<Transaction> Transactions { get; }
     DbSet<ClassificationRun> ClassificationRuns { get; }
     DbSet<PendingAuthorization> PendingAuthorizations { get; }
