@@ -289,6 +289,8 @@ export interface NetWorthAccount {
   balanceDate: DateString | null
   /** Added by hand, no bank connection. */
   isManual: boolean
+  /** Manual accounts: transfers with these IBANs move the balance. */
+  linkedIbans: string[]
 }
 /** `total` and `months` cover EUR accounts only. */
 export interface NetWorthAnalytics {

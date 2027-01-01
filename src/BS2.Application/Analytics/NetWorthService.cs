@@ -1,4 +1,5 @@
 using BS2.Application.Abstractions;
+using BS2.Application.Common;
 using BS2.Domain.Entities;
 using BS2.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +8,7 @@ namespace BS2.Application.Analytics;
 
 /// <param name="Balance">Null when no balance is known for the account yet.</param>
 /// <param name="IsManual">The account was added by hand and has no bank behind it.</param>
-public sealed record NetWorthAccountDto(Guid AccountId, string Name, string BankName, string Currency, decimal? Balance, DateOnly? BalanceDate, bool IsManual);
+public sealed record NetWorthAccountDto(Guid AccountId, string Name, string BankName, string Currency, decimal? Balance, DateOnly? BalanceDate, bool IsManual, string[] LinkedIbans);
 
 public sealed record NetWorthResult(decimal Total, NetWorthMonthDto[] Months, NetWorthAccountDto[] Accounts);
 
@@ -27,16 +28,16 @@ public sealed class NetWorthService(IAppDbContext db, ICurrentUser user, IClock 
                 .Select(b => new { b.AccountId, b.Date, b.Amount })
                 .ToListAsync(ct))
             .ToLookup(b => b.AccountId, b => new DatedAmount(b.Date, b.Amount));
-        var transactions = (await db.Transactions
-                .Where(t => t.UserId == user.UserId && t.Currency == t.Account.Currency)
-                .Select(t => new { t.AccountId, t.Date, t.Amount })
-                .ToListAsync(ct))
-            .ToLookup(t => t.AccountId, t => new DatedAmount(t.Date, t.Amount));
+        var rows = await db.Transactions
+            .Where(t => t.UserId == user.UserId && t.Currency == t.Account.Currency)
+            .Select(t => new { t.AccountId, t.Date, t.Amount, t.Currency, t.CounterpartyIban })
+            .ToListAsync(ct);
+        var transactions = rows.ToLookup(t => t.AccountId, t => new DatedAmount(t.Date, t.Amount));
 
         var counted = accounts.Where(a => a.Currency == TotalCurrency && balances.Contains(a.Id)).ToList();
         var flows = AssignTransactions(accounts, counted, transactions, balances);
         var series = accounts.Where(a => balances.Contains(a.Id))
-            .ToDictionary(a => a.Id, a => new NetWorthSeries(balances[a.Id].ToList(), flows[a.Id].ToList()));
+            .ToDictionary(a => a.Id, a => new NetWorthSeries(balances[a.Id].ToList(), flows[a.Id].Concat(LinkedTransfers(a)).ToList()));
 
         var today = clock.Today;
         return new NetWorthResult(
@@ -48,8 +49,19 @@ public sealed class NetWorthService(IAppDbContext db, ICurrentUser user, IClock 
                 .Select(a => new NetWorthAccountDto(
                     a.Id, a.DisplayName ?? a.Identifier, a.BankConnection.BankName, a.Currency,
                     series.TryGetValue(a.Id, out var s) ? NetWorthCalculator.ValueAt(s, today) : null,
-                    s?.Balances[^1].Date, a.BankConnection.Provider == BankProvider.Manual))
+                    s is null ? null : LinkedTransfers(a).Select(t => t.Date).Append(s.Balances[^1].Date).Max(),
+                    a.BankConnection.Provider == BankProvider.Manual, Iban.Split(a.LinkedIbans)))
                 .ToArray());
+
+        // A transfer to a linked account leaves the other account, so its sign flips. The first known balance
+        // already contains everything before it.
+        DatedAmount[] LinkedTransfers(Account a)
+        {
+            var ibans = Iban.Split(a.LinkedIbans);
+            return ibans.Length == 0 ? [] : rows
+                .Where(t => t.AccountId != a.Id && t.Currency == a.Currency && t.Date > balances[a.Id].First().Date && ibans.Contains(Iban.Normalize(t.CounterpartyIban)))
+                .Select(t => new DatedAmount(t.Date, -t.Amount)).ToArray();
+        }
     }
 
     /// <summary>

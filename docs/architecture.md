@@ -43,6 +43,8 @@ Plain columns: amount, currency, dates, category, reimbursed, external ids, bank
 
 `NetWorthService` moves some transactions to another account's history first: Excel accounts to the real account at the same bank, and cards or wallets that only pay out (Mastercard, PayPal) to the main account, because the workbook lists those purchases instead of their settlement.
 
+A manual account can have linked IBANs (`accounts.linked_ibans`). A transaction on another account with one of them as counterparty then counts for the manual account too, with the opposite sign. Nothing is stored for it, so editing the transaction corrects both. Interest still needs a balance entered by hand.
+
 ## Income / expense rules
 
 `TransactionRules.IsExpense`: amount < 0 and category kind != Transfer. `IsIncome`: amount > 0 and kind != Transfer. Uncategorized rows count by sign. Reimbursed rows are included unless the filter excludes them.

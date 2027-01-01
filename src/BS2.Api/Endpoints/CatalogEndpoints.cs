@@ -64,6 +64,11 @@ public static class CatalogEndpoints
             await service.DeleteAccountAsync(id, ct);
             return Results.NoContent();
         });
+        accounts.MapPut("/{id:guid}/linked-ibans", async (Guid id, SetLinkedIbansRequest request, ManualBalanceService service, CancellationToken ct) =>
+        {
+            await service.SetLinkedIbansAsync(id, request.Ibans, ct);
+            return Results.NoContent();
+        });
         accounts.MapGet("/{id:guid}/balances", async (Guid id, ManualBalanceService service, CancellationToken ct) =>
             Results.Ok(await service.ListAsync(id, ct)));
         accounts.MapPut("/{id:guid}/balances/{date}", async (Guid id, DateOnly date, SetBalanceRequest request, ManualBalanceService service, CancellationToken ct) =>

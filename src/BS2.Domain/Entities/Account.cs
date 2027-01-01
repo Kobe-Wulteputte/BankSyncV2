@@ -22,6 +22,13 @@ public class Account
     /// <summary>HMAC of <see cref="Identifier"/> so the row can be found without decrypting every account.</summary>
     public string IdentifierHash { get; set; } = string.Empty;
 
+    /// <summary>
+    /// IBANs of an account added by hand, normalized and comma-separated. Transfers between them and the
+    /// user's other accounts move its balance.
+    /// </summary>
+    [Encrypted]
+    public string? LinkedIbans { get; set; }
+
     public string? DisplayName { get; set; }
     public string Currency { get; set; } = "EUR";
     public bool IsActive { get; set; } = true;

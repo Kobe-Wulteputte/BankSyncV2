@@ -3,9 +3,10 @@ import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
 import Dialog from 'primevue/dialog'
 import InputNumber from 'primevue/inputnumber'
+import InputText from 'primevue/inputtext'
 import { useConfirm } from 'primevue/useconfirm'
 import { computed, ref, watch } from 'vue'
-import { deleteAccount, deleteBalance, listBalances, setBalance } from '@/api/accounts'
+import { deleteAccount, deleteBalance, listBalances, setBalance, setLinkedIbans } from '@/api/accounts'
 import type { NetWorthAccount } from '@/api/types'
 import { useAsync } from '@/composables'
 import { useLookupStore } from '@/stores/lookups'
@@ -23,12 +24,15 @@ const today = new Date()
 const date = ref<Date | null>(null)
 const amount = ref<number | null>(null)
 const saving = ref(false)
+const ibans = ref('')
+const savedIbans = ref('')
 
 watch(visible, (v) => {
   if (!v) return
   balances.value = null
   date.value = props.account?.isManual ? new Date() : null
   amount.value = null
+  ibans.value = savedIbans.value = (props.account?.linkedIbans ?? []).join(', ')
   void run()
 })
 
@@ -56,6 +60,9 @@ async function add() {
     await run()
   }
 }
+async function saveIbans() {
+  if (await change(() => setLinkedIbans(props.account!.accountId, ibans.value.split(/[,;]/)))) savedIbans.value = ibans.value
+}
 async function remove(day: string) {
   if (await change(() => deleteBalance(props.account!.accountId, day))) await run()
 }
@@ -80,7 +87,7 @@ function removeAccount() {
   <Dialog v-model:visible="visible" modal :header="account?.name ?? 'Balances'" :style="{ width: '28rem' }">
     <p class="small muted hint">
       {{ account?.isManual
-        ? 'Add the balance now and then. Months in between are filled in.'
+        ? 'Add the balance now and then, for example after interest. Months in between are filled in.'
         : 'Add the balance from an old statement to correct the estimated history around and before that date.' }}
     </p>
     <form class="add" @submit.prevent="add">
@@ -100,6 +107,12 @@ function removeAccount() {
         <span v-else />
       </div>
     </div>
+    <form v-if="account?.isManual" class="ibans" @submit.prevent="saveIbans">
+      <label for="bd-ibans">IBAN</label>
+      <InputText id="bd-ibans" v-model="ibans" fluid placeholder="BE68 5390 0754 7034" aria-describedby="bd-ibans-hint" />
+      <Button type="submit" label="Save" severity="secondary" :loading="saving" :disabled="ibans === savedIbans" />
+      <p id="bd-ibans-hint" class="small muted">Transfers between this IBAN and your other accounts update the balance. Use a comma for more than one.</p>
+    </form>
     <template #footer>
       <Button v-if="account?.isManual" label="Delete account" icon="pi pi-trash" severity="danger" text style="margin-right: auto" @click="removeAccount" />
       <Button label="Close" text @click="visible = false" />
@@ -110,6 +123,8 @@ function removeAccount() {
 <style scoped>
 .hint { margin-top: 0; }
 .add { display: grid; grid-template-columns: 1fr 1fr auto; gap: .5rem; }
+.ibans { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; margin-top: 1rem; }
+.ibans p { grid-column: 1 / -1; margin: 0; }
 .balances { margin-top: 1rem; max-height: 20rem; overflow: auto; }
 .balance { display: grid; grid-template-columns: 1fr auto 2.25rem; align-items: center; gap: .5rem; min-height: 2.5rem; }
 .balance + .balance { border-top: 1px solid var(--p-content-border-color); }

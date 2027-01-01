@@ -46,6 +46,8 @@ public sealed record AccountBalanceDto(DateOnly Date, decimal Amount, bool IsMan
 
 public sealed record SetBalanceRequest(decimal Amount);
 
+public sealed record SetLinkedIbansRequest(string[]? Ibans);
+
 /// <summary>An account without a bank connection. <see cref="OpenedOn"/> adds a zero balance on that day, so history does not start at today's value.</summary>
 public sealed record CreateManualAccountRequest(string? Name, string? BankName, DateOnly Date, decimal Amount, DateOnly? OpenedOn);
 

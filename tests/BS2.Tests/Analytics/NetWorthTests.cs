@@ -100,6 +100,35 @@ public class NetWorthTests
         Assert.Equal([("Argenta", 1000m), ("Edenred", null), ("Revolut", 7m)], result.Accounts.Select(a => (a.BankName, a.Balance)));
     }
 
+    [Fact]
+    public async Task Transfers_to_and_from_a_linked_iban_move_the_manual_balance()
+    {
+        await using var db = TestDb.Create();
+        var real = TestDb.SeedAccount(db, bank: "Argenta");
+        var savings = TestDb.SeedAccount(db, bank: "Savings");
+        savings.BankConnection.Provider = BankProvider.Manual;
+        savings.LinkedIbans = "BE68539007547034,BE71096123456769";
+        db.AccountBalances.AddRange(Balance(real, "2026-03-12", 1000), Balance(savings, "2026-02-10", 500));
+        Transaction Transfer(decimal amount, string date, string? iban)
+        {
+            var tx = TestDb.Tx(real, amount, D(date));
+            tx.CounterpartyIban = iban;
+            return tx;
+        }
+        db.Transactions.AddRange(
+            Transfer(-70, "2026-02-10", "BE71096123456769"), // the balance of that day already contains it
+            Transfer(-200, "2026-02-20", "BE71 0961 2345 6769"), Transfer(50, "2026-03-05", "be68539007547034"),
+            Transfer(-9, "2026-03-06", "BE43068999999501"), Transfer(-9, "2026-03-06", null));
+        await db.SaveChangesAsync();
+
+        var result = await Service(db).GetAsync();
+
+        var account = result.Accounts.Single(a => a.IsManual);
+        Assert.Equal((650m, D("2026-03-05")), (account.Balance, account.BalanceDate));
+        Assert.Equal(1650, result.Total);
+        Assert.Equal(1668, result.Months.Single(m => m.Month == "2026-02").Total); // 968 on the real account, 700 saved
+    }
+
     private static NetWorthService Service(AppDbContext db) =>
         new(db, new StaticCurrentUser(TestDb.UserId), new FixedClock(new DateTime(2026, 3, 15, 0, 0, 0, DateTimeKind.Utc)));
 

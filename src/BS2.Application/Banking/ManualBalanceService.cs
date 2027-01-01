@@ -9,6 +9,7 @@ namespace BS2.Application.Banking;
 /// <summary>Balances entered by hand: old statements of a linked account, and accounts without a bank connection.</summary>
 public sealed class ManualBalanceService(IAppDbContext db, ICurrentUser currentUser, IFieldEncryptor encryptor, IClock clock)
 {
+    private const int MaxLinkedIbans = 10;
     private const decimal MaxAmount = 1_000_000_000_000m;
     private static readonly DateOnly MinDate = new(1950, 1, 1);
 
@@ -46,6 +47,26 @@ public sealed class ManualBalanceService(IAppDbContext db, ICurrentUser currentU
                   ?? throw new NotFoundException("Balance not found.");
         if (!row.IsManual) throw new ConflictException("A balance reported by the bank cannot be deleted.");
         db.AccountBalances.Remove(row);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Links a manual account to its IBANs, so transfers on the user's other accounts move its balance.</summary>
+    public async Task SetLinkedIbansAsync(Guid accountId, string[]? ibans, CancellationToken ct = default)
+    {
+        var account = await FindAccountAsync(accountId, ct);
+        if (account.BankConnection.Provider != BankProvider.Manual) throw new ConflictException("Only accounts added by hand can be linked to an IBAN.");
+
+        var linked = (ibans ?? []).Select(Iban.Normalize).Where(i => i.Length > 0).Distinct().ToArray();
+        if (linked.Length > MaxLinkedIbans) throw new ValidationException("ibans", $"Use at most {MaxLinkedIbans} IBANs.");
+        if (linked.FirstOrDefault(i => !Iban.IsValid(i)) is { } invalid) throw new ValidationException("ibans", $"{invalid} is not a valid IBAN.");
+
+        // Both columns are encrypted, so this compares in memory. An IBAN on two accounts would count a transfer twice.
+        var others = await db.Accounts.Where(a => a.UserId == currentUser.UserId && a.Id != accountId).Select(a => new { a.Identifier, a.LinkedIbans }).ToListAsync(ct);
+        var taken = others.SelectMany(a => Iban.Split(a.LinkedIbans).Append(Iban.Normalize(a.Identifier))).ToHashSet();
+        if (linked.FirstOrDefault(taken.Contains) is { } used) throw new ConflictException($"{used} already belongs to another account.");
+
+        account.LinkedIbans = linked.Length == 0 ? null : string.Join(',', linked);
+        account.UpdatedAt = clock.UtcNow;
         await db.SaveChangesAsync(ct);
     }
 

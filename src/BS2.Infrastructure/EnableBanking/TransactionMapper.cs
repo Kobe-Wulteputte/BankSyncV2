@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using BS2.Application.Abstractions;
+using BS2.Application.Common;
 using BS2.Infrastructure.EnableBanking.Models;
 using BS2.Infrastructure.EnableBanking.Models.Accounts;
 
@@ -44,10 +45,14 @@ public static class TransactionMapper
             bookingDate,
             valueDate,
             name ?? "",
-            t.DebtorAccount?.Iban ?? t.CreditorAccount?.Iban,
+            IbanOf(t.DebtorAccount) ?? IbanOf(t.CreditorAccount),
             description,
             JsonSerializer.Serialize(t, EnableBankingJson.Options));
     }
+
+    /// <summary>Argenta identifies its own accounts by Belgian account number (BBAN) instead of IBAN.</summary>
+    private static string? IbanOf(AccountDetails? account) =>
+        account?.Iban ?? (account?.Other is { SchemeName: "BBAN" } other ? Iban.FromBelgianNumber(other.Identification) : null);
 
     /// <summary>Null when unparseable; V1 defaulted to today, which made ids drift between runs.</summary>
     public static DateOnly? ParseDate(string? value)

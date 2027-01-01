@@ -68,6 +68,10 @@ namespace BS2.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
 
+                    b.Property<string>("LinkedIbans")
+                        .HasColumnType("text")
+                        .HasColumnName("linked_ibans");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");

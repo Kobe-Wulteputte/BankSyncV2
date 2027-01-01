@@ -91,6 +91,20 @@ public class TransactionMapperTests
         Assert.NotEqual(first, different);
     }
 
+    [Theory]
+    [InlineData("096123456769", "BBAN", "BE71096123456769")]
+    [InlineData("539007547034", "BBAN", "BE68539007547034")]
+    [InlineData("096123456768", "BBAN", null)] // wrong check number, so not a Belgian account
+    [InlineData("096123456769", "CPAN", null)]
+    public void Belgian_account_number_becomes_an_iban(string number, string scheme, string? expected)
+    {
+        var t = Debit();
+        t.DebtorAccount = null;
+        t.CreditorAccount = new AccountDetails { Other = new IdentificationDetails { Identification = number, SchemeName = scheme } };
+
+        Assert.Equal(expected, TransactionMapper.Map(t).CounterpartyIban);
+    }
+
     [Fact]
     public void Transaction_id_is_used_when_entry_reference_missing()
     {
