@@ -1,3 +1,4 @@
+using BS2.Application.Investments;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BS2.Application.Banking;
@@ -12,6 +13,7 @@ public static class BankingServiceCollectionExtensions
         services.AddScoped<AccountService>();
         services.AddScoped<ManualBalanceService>();
         services.AddScoped<EdenredImportService>();
+        services.AddScoped<InvestmentService>();
         return services;
     }
 }

@@ -47,6 +47,12 @@ A manual account can have linked IBANs (`accounts.linked_ibans`). A transaction 
 
 Every account has a kind (`AssetKind`: cash, real estate, investment); the chart shows one color per kind. Real estate and investments count as 0 before their first known value, because they were not owned yet. Cash walks back instead.
 
+## Investments
+
+`InvestmentService` keeps one Degiro account. Its trades (from Degiro's Transactions.csv) are stored encrypted in `accounts.portfolio_json`; its value is shares times the daily price. Each scheduled or manual sync fetches the prices again and rebuilds every month-end balance plus today's, so `NetWorthCalculator` needs nothing special. Balances entered by hand are kept.
+
+Prices come from Yahoo Finance by ISIN (`YahooPriceProvider`), converted to EUR. Prices that differ more than 5% on average from what was paid are not trusted; the last trade price is used instead. When the source is unreachable, the stored values stay as they are. Uninvested cash at Degiro is not in the file and not counted.
+
 ## Income / expense rules
 
 `TransactionRules.IsExpense`: amount < 0 and category kind != Transfer. `IsIncome`: amount > 0 and kind != Transfer. Uncategorized rows count by sign. Reimbursed rows are included unless the filter excludes them.

@@ -78,6 +78,10 @@ namespace BS2.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("linked_ibans");
 
+                    b.Property<string>("PortfolioJson")
+                        .HasColumnType("text")
+                        .HasColumnName("portfolio_json");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");

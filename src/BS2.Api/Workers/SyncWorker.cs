@@ -1,4 +1,5 @@
 using BS2.Application;
+using BS2.Application.Investments;
 using BS2.Application.Sync;
 using Microsoft.Extensions.Options;
 
@@ -48,6 +49,7 @@ public sealed class SyncWorker(
         // take the other down.
         await StepAsync("Expiry notification", sp => sp.GetRequiredService<ExpiryNotificationService>().RunForAllUsersAsync(ct), ct);
         await StepAsync("Scheduled sync", sp => sp.GetRequiredService<SyncAllUsersService>().RunAsync(ct), ct);
+        await StepAsync("Price refresh", sp => sp.GetRequiredService<InvestmentService>().RefreshAllAsync(null, ct), ct);
     }
 
     private async Task StepAsync(string name, Func<IServiceProvider, Task> step, CancellationToken ct)

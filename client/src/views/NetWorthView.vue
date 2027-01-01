@@ -4,7 +4,7 @@ import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Skeleton from 'primevue/skeleton'
 import { computed, onMounted, ref } from 'vue'
-import { getNetWorth } from '@/api/analytics'
+import { getHoldings, getNetWorth } from '@/api/analytics'
 import type { AssetKind, NetWorthAccount } from '@/api/types'
 import { VChart, type EChartsOption } from '@/charts'
 import BalancesDialog from '@/components/BalancesDialog.vue'
@@ -18,7 +18,11 @@ const dark = useDark()
 const mobile = useMobile()
 
 const { data, loading, error, run } = useAsync(getNetWorth)
-onMounted(run)
+const { data: holdings, run: loadHoldings } = useAsync(getHoldings)
+onMounted(() => {
+  void run()
+  void loadHoldings()
+})
 // Skeletons only on the first load: after an edit the page keeps its numbers until the new ones arrive.
 const firstLoad = computed(() => loading.value && !data.value)
 
@@ -137,6 +141,29 @@ const option = computed<EChartsOption>(() => {
         <template #body="{ data: a }">
           <Button label="Balances" size="small" text :aria-label="`Balances of ${a.name}`" @click="openBalances(a)" />
         </template>
+      </Column>
+    </DataTable>
+  </div>
+  <div v-if="holdings?.length" class="card mt-3" style="padding: 0">
+    <div v-if="mobile" class="list">
+      <div v-for="h in holdings" :key="h.isin" class="list-item between">
+        <span style="min-width: 0">
+          <strong class="truncate">{{ h.name }}</strong>
+          <span class="small muted">{{ h.quantity }} × {{ formatMoney(h.price) }}</span>
+        </span>
+        <span class="amount">{{ formatMoney(h.value) }}</span>
+      </div>
+    </div>
+    <DataTable v-else :value="holdings" size="small" data-key="isin">
+      <Column header="Investment" field="name" />
+      <Column header="Shares" field="quantity" body-class="right" header-class="right" />
+      <Column header="Price" body-class="right" header-class="right">
+        <template #body="{ data: h }"><span :title="formatDate(h.priceDate)">{{ formatMoney(h.price) }}</span></template>
+      </Column>
+      <Column header="Paid" body-class="right" header-class="right"><template #body="{ data: h }">{{ formatMoney(h.paid) }}</template></Column>
+      <Column header="Value" body-class="right" header-class="right"><template #body="{ data: h }">{{ formatMoney(h.value) }}</template></Column>
+      <Column header="Result" body-class="right" header-class="right">
+        <template #body="{ data: h }"><span :class="tone(h.value - h.paid)">{{ formatMoney(h.value - h.paid) }}</span></template>
       </Column>
     </DataTable>
   </div>

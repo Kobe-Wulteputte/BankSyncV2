@@ -9,7 +9,7 @@ export type TransactionSource = 'EnableBanking' | 'Edenred' | 'ExcelImport' | 'M
 export type ClassificationTrigger = 'Sync' | 'Manual' | 'Import' | 'Backfill'
 /** What an account holds; the net worth chart splits on it. */
 export type AssetKind = 'Cash' | 'RealEstate' | 'Investment'
-export type BankProvider = 'EnableBanking' | 'Edenred' | 'Import' | 'Manual'
+export type BankProvider = 'EnableBanking' | 'Edenred' | 'Import' | 'Manual' | 'Degiro'
 export type ConnectionStatus = 'NotAuthorized' | 'Active' | 'Expired' | 'Revoked'
 export type SyncStatus = 'Running' | 'Succeeded' | 'PartiallySucceeded' | 'Failed'
 
@@ -305,6 +305,17 @@ export interface NetWorthAnalytics {
   accounts: NetWorthAccount[]
 }
 
+export interface Holding {
+  name: string
+  isin: string
+  quantity: number
+  price: number
+  priceDate: DateString
+  value: number
+  /** Purchases minus sales, costs included. */
+  paid: number
+}
+
 export interface SummaryAnalytics {
   transactionCount: number
   unclassifiedCount: number
@@ -348,6 +359,12 @@ export interface EdenredImportResult {
   fetched: number
   new: number
   classified: number
+}
+/** `value` is null when the prices could not be fetched yet. */
+export interface DegiroImportResult {
+  trades: number
+  new: number
+  value: number | null
 }
 export interface BankConnectionBody {
   bankName: string

@@ -1,6 +1,8 @@
 using System.Text.Json;
 using BS2.Application;
+using BS2.Application.Abstractions;
 using BS2.Application.Banking;
+using BS2.Application.Investments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
@@ -84,6 +86,10 @@ public static class BankEndpoints
         // Body is the raw myEdenred operations response, forwarded by the bookmarklet via the /edenred page.
         group.MapPost("/edenred/import", async (JsonElement body, EdenredImportService service, CancellationToken ct) =>
             Results.Ok(await service.ImportAsync(body, ct)));
+
+        // Degiro's Transactions.csv, uploaded on the /degiro page or forwarded to it by the bookmarklet.
+        group.MapPost("/degiro/import", async (ImportDegiroRequest request, ICurrentUser user, InvestmentService service, CancellationToken ct) =>
+            Results.Ok(await service.ImportDegiroAsync(user.UserId, request.Csv, ct)));
 
         return api;
     }

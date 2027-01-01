@@ -42,7 +42,10 @@ public enum BankProvider
     Import = 2,
 
     /// <summary>No bank behind it: the user keeps the balances, e.g. a savings account.</summary>
-    Manual = 3
+    Manual = 3,
+
+    /// <summary>Trades from Degiro's export, valued with daily prices.</summary>
+    Degiro = 4
 }
 
 /// <summary>What an account holds; the net worth chart splits on it.</summary>

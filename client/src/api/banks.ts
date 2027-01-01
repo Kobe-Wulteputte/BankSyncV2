@@ -5,6 +5,7 @@ import type {
   BankConnectionBody,
   BankConnectionDto,
   CompleteAuthorizationResult,
+  DegiroImportResult,
   EdenredImportResult,
   Guid,
 } from './types'
@@ -25,3 +26,5 @@ export const completeAuthorization = (code: string, state: string) =>
 /** `operations` is the raw myEdenred operations response (`{ data: [...] }`). */
 export const importEdenred = (operations: unknown) =>
   api<EdenredImportResult>('/banks/edenred/import', { method: 'POST', body: operations })
+/** `csv` is the content of Degiro's Transactions.csv. */
+export const importDegiro = (csv: string) => api<DegiroImportResult>('/banks/degiro/import', { method: 'POST', body: { csv } })

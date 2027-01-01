@@ -73,6 +73,10 @@ Register the redirect URL `{App:PublicOrigin}/api/banks/callback` in the Enable 
 
 myEdenred only logs in through a browser, so the server cannot fetch it. **Banks → Edenred** shows a bookmarklet: drag it to the bookmarks bar, log in on myedenred.be, click it, open any myEdenred page, then click *Send to BankSync*. It reuses the myEdenred tab's own API headers to fetch the operations and posts them to the BankSync tab, which imports them. The token stays in that tab. The same page also accepts the JSON pasted by hand. The scheduled sync does not touch Edenred.
 
+## Degiro
+
+Degiro has no public API. **Banks → Degiro** takes its *Transactions.csv*. The page also has a bookmarklet that fetches the same file in your own logged-in Degiro tab and sends it to BankSync; no login data leaves that tab. Prices are updated by the scheduled sync.
+
 ## Run as a Windows service
 
 ```powershell

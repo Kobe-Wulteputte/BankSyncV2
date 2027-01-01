@@ -14,6 +14,7 @@ using BS2.Infrastructure.EnableBanking;
 using BS2.Infrastructure.Import;
 using BS2.Infrastructure.Mail;
 using BS2.Infrastructure.Persistence;
+using BS2.Infrastructure.Prices;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
 
@@ -48,6 +49,7 @@ services.AddEnableBanking(configuration);
 services.AddClassification(configuration);
 services.AddMail(configuration);
 services.AddExcelImport(configuration);
+services.AddPrices();
 services.AddBanking();
 services.AddSync();
 services.AddQueries();

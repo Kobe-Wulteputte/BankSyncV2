@@ -140,6 +140,7 @@ function expiry(c: BankConnectionDto): { text: string; warn: boolean } | null {
   <div class="flex center between mb-3">
     <h1 class="page-title" style="margin: 0">Banks</h1>
     <div class="flex gap-2">
+      <Button label="Degiro" icon="pi pi-chart-line" severity="secondary" outlined @click="router.push({ name: 'degiro' })" />
       <Button label="Edenred" icon="pi pi-ticket" severity="secondary" outlined @click="router.push({ name: 'edenred' })" />
       <Button label="Add bank" icon="pi pi-plus" @click="openDialog(null)" />
     </div>
@@ -174,8 +175,8 @@ function expiry(c: BankConnectionDto): { text: string; warn: boolean } | null {
       </div>
       <div v-else class="muted small">No accounts yet.</div>
 
-      <div v-if="c.provider === 'Edenred'" class="flex wrap gap-2 mt-3 actions">
-        <Button label="Import" icon="pi pi-upload" size="small" @click="router.push({ name: 'edenred' })" />
+      <div v-if="c.provider === 'Edenred' || c.provider === 'Degiro'" class="flex wrap gap-2 mt-3 actions">
+        <Button label="Import" icon="pi pi-upload" size="small" @click="router.push({ name: c.provider.toLowerCase() })" />
         <Button label="Delete" icon="pi pi-trash" size="small" severity="danger" outlined @click="remove(c)" />
       </div>
       <div v-else-if="c.provider === 'Manual'" class="flex wrap gap-2 mt-3 actions">

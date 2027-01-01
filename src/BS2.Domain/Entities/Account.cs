@@ -31,6 +31,10 @@ public class Account
     [Encrypted]
     public string? LinkedIbans { get; set; }
 
+    /// <summary>Trades and last known prices of an investment account, kept by <c>InvestmentService</c>.</summary>
+    [Encrypted]
+    public string? PortfolioJson { get; set; }
+
     public string? DisplayName { get; set; }
     public string Currency { get; set; } = "EUR";
     public AssetKind Kind { get; set; }

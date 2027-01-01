@@ -86,7 +86,7 @@ function removeAccount() {
 <template>
   <Dialog v-model:visible="visible" modal :header="account?.name ?? 'Balances'" :style="{ width: '28rem' }">
     <p class="small muted hint">
-      {{ account && account.kind !== 'Cash'
+      {{ account?.isManual && account.kind !== 'Cash'
         ? 'Add a new value now and then. Months in between are filled in, and it counts as 0 before the first value.'
         : account?.isManual
         ? 'Add the balance now and then, for example after interest. Months in between are filled in.'

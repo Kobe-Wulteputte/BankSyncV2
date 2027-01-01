@@ -1,6 +1,7 @@
 using BS2.Api.Auth;
 using BS2.Application;
 using BS2.Application.Abstractions;
+using BS2.Application.Investments;
 using BS2.Application.Sync;
 using BS2.Domain.Enums;
 using BS2.Infrastructure.Import;
@@ -17,12 +18,13 @@ public static class SyncEndpoints
     {
         var sync = api.MapGroup("/sync");
 
-        sync.MapPost("/", async (DateOnly? from, ICurrentUser user, SyncService service, IClock clock, CancellationToken ct) =>
+        sync.MapPost("/", async (DateOnly? from, ICurrentUser user, SyncService service, InvestmentService investments, IClock clock, CancellationToken ct) =>
         {
             if (from > clock.Today) return Results.BadRequest(new { title = "The from date cannot be in the future." });
             // Fire-and-forget is wrong here: a cancelled request would abort the run halfway.
             // The service saves a Running row first, so the UI can poll /status while this awaits.
             var run = await service.RunAsync(user.UserId, SyncTrigger.Manual, CancellationToken.None, from);
+            await investments.RefreshAllAsync(user.UserId, CancellationToken.None);
             return Results.Accepted("/api/sync/status", run);
         });
 

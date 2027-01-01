@@ -1,4 +1,6 @@
+using BS2.Application.Abstractions;
 using BS2.Application.Analytics;
+using BS2.Application.Investments;
 
 namespace BS2.Api.Endpoints;
 
@@ -25,6 +27,9 @@ public static class AnalyticsEndpoints
 
         group.MapGet("/net-worth", async (NetWorthService netWorth, CancellationToken ct) =>
             Results.Ok(await netWorth.GetAsync(ct)));
+
+        group.MapGet("/holdings", async (ICurrentUser user, InvestmentService investments, CancellationToken ct) =>
+            Results.Ok(await investments.ListHoldingsAsync(user.UserId, ct)));
 
         return api;
     }
