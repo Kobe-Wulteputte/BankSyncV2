@@ -35,6 +35,14 @@ Plain columns: amount, currency, dates, category, reimbursed, external ids, bank
 2. otherwise picks the 15 most similar earlier transactions (same IBAN, then shared words weighted by IDF) as examples, plus candidate groups (a member within 30 days, or the same counterparty).
 `OpenAiTransactionClassifier` asks the chat model for strict JSON (category enum, confidence, alternatives, group number). Group suggestions are stored on the run and shown in the UI; never applied automatically.
 
+## Net worth
+
+`account_balances` holds known balances (key account + date). The sync stores one per account per day: scheduled runs fetch it once a day, manual runs always. The user adds others by hand (`is_manual`): old statements, or accounts without a bank (`BankProvider.Manual`, e.g. savings).
+
+`NetWorthCalculator` fills the days in between from the transactions. After the last known balance it adds them, before the first it walks back. Between two known balances, whatever the transactions do not explain is spread evenly over the days, so a missing transaction does not show as a jump.
+
+`NetWorthService` moves some transactions to another account's history first: Excel accounts to the real account at the same bank, and cards or wallets that only pay out (Mastercard, PayPal) to the main account, because the workbook lists those purchases instead of their settlement.
+
 ## Income / expense rules
 
 `TransactionRules.IsExpense`: amount < 0 and category kind != Transfer. `IsIncome`: amount > 0 and kind != Transfer. Uncategorized rows count by sign. Reimbursed rows are included unless the filter excludes them.

@@ -33,6 +33,9 @@ public sealed class FakeBankingProvider : IBankingProvider
     public int CompleteCalls { get; private set; }
     public Exception? CompleteError { get; set; }
     public Exception? TransactionsError { get; set; }
+    public ProviderBalance? Balance { get; set; }
+    public Exception? BalanceError { get; set; }
+    public int BalanceCalls { get; private set; }
 
     public Task<IReadOnlyList<ProviderBank>> GetBanksAsync(string country, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ProviderBank>>([]);
@@ -66,6 +69,12 @@ public sealed class FakeBankingProvider : IBankingProvider
         FetchedFrom = from;
         if (TransactionsError is not null) throw TransactionsError;
         return Task.FromResult<IReadOnlyList<ProviderTransaction>>(Transactions.GetValueOrDefault(accountId) ?? []);
+    }
+
+    public Task<ProviderBalance?> GetBalanceAsync(string accountId, string currency, CancellationToken ct)
+    {
+        BalanceCalls++;
+        return BalanceError is null ? Task.FromResult(Balance) : throw BalanceError;
     }
 }
 

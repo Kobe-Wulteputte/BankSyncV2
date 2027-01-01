@@ -92,7 +92,6 @@ public sealed class TransactionCommandService(
 
     private async Task ApplyAsync(Transaction tx, TransactionInput input, CancellationToken ct)
     {
-        if (input.Amount == 0) throw new ValidationException("amount", "Amount cannot be zero.");
         var name = input.CounterpartyName?.Trim() ?? "";
         var description = input.Description?.Trim() ?? "";
         if (name.Length == 0 && description.Length == 0)

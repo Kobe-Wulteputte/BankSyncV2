@@ -23,4 +23,5 @@ public interface IAccountsService
 {
     Task<ApiResponse<GetTransactionsResponse>> GetTransactionsAsync(GetTransactionsRequest request, CancellationToken cancellationToken);
     Task<ApiResponse<GetDetailsResponse>> GetDetailsAsync(GetDetailsRequest request, CancellationToken cancellationToken);
+    Task<ApiResponse<GetBalancesResponse>> GetBalancesAsync(string accountId, CancellationToken cancellationToken);
 }

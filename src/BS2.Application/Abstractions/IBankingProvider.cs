@@ -25,6 +25,9 @@ public interface IBankingProvider
 
     /// <summary>All transactions since <paramref name="from"/>, pagination handled internally.</summary>
     Task<IReadOnlyList<ProviderTransaction>> GetTransactionsAsync(string accountId, DateOnly from, CancellationToken ct);
+
+    /// <summary>Current balance in <paramref name="currency"/>, or null when the bank reports none in that currency.</summary>
+    Task<ProviderBalance?> GetBalanceAsync(string accountId, string currency, CancellationToken ct);
 }
 
 public sealed record ProviderBank(
@@ -60,5 +63,8 @@ public sealed record ProviderTransaction(
     string? CounterpartyIban,
     string Description,
     string RawJson);
+
+/// <param name="ReferenceDate">Day the bank says the balance is for; often the previous banking day for a closing balance.</param>
+public sealed record ProviderBalance(decimal Amount, DateOnly? ReferenceDate);
 
 public sealed class BankingProviderException(string message, Exception? inner = null) : Exception(message, inner);

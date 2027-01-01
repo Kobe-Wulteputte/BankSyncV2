@@ -89,6 +89,35 @@ namespace BS2.Infrastructure.Persistence.Migrations
                     b.ToTable("accounts", "banksync");
                 });
 
+            modelBuilder.Entity("BS2.Domain.Entities.AccountBalance", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<bool>("IsManual")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_manual");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.HasKey("AccountId", "Date")
+                        .HasName("pk_account_balances");
+
+                    b.ToTable("account_balances", "banksync");
+                });
+
             modelBuilder.Entity("BS2.Domain.Entities.BankConnection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1138,6 +1167,18 @@ namespace BS2.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_accounts_bank_connections_bank_connection_id");
 
                     b.Navigation("BankConnection");
+                });
+
+            modelBuilder.Entity("BS2.Domain.Entities.AccountBalance", b =>
+                {
+                    b.HasOne("BS2.Domain.Entities.Account", "Account")
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_account_balances_accounts_account_id");
+
+                    b.Navigation("Account");
                 });
 
             modelBuilder.Entity("BS2.Domain.Entities.Category", b =>

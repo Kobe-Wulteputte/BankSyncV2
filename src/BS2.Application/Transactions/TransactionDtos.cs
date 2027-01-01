@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using BS2.Domain.Enums;
 
 namespace BS2.Application.Transactions;
@@ -67,7 +68,7 @@ public sealed record PatchTransactionRequest(
 public sealed record TransactionInput(
     DateOnly Date,
     Guid AccountId,
-    decimal Amount,
+    [property: JsonRequired] decimal Amount, // zero is allowed, so a missing amount must not read as zero
     string? Currency,
     string? CounterpartyName,
     string? CounterpartyIban,

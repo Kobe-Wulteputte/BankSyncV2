@@ -158,7 +158,7 @@ function expiry(c: BankConnectionDto): { text: string; warn: boolean } | null {
       <div v-if="expiry(c)" class="small" :class="{ neg: expiry(c)!.warn }">
         <i v-if="expiry(c)!.warn" class="pi pi-exclamation-triangle" /> Consent {{ expiry(c)!.text }}
       </div>
-      <div class="muted small">Last synced: {{ c.lastSyncedAt ? formatDateTime(c.lastSyncedAt) : 'never' }}</div>
+      <div v-if="c.provider !== 'Manual'" class="muted small">Last synced: {{ c.lastSyncedAt ? formatDateTime(c.lastSyncedAt) : 'never' }}</div>
       <Message v-if="c.lastSyncError" severity="error" size="small" :closable="false">{{ c.lastSyncError }}</Message>
       <div v-if="c.configuredIbans.length" class="muted small">IBANs: {{ c.configuredIbans.join(', ') }}</div>
 
@@ -177,6 +177,9 @@ function expiry(c: BankConnectionDto): { text: string; warn: boolean } | null {
       <div v-if="c.provider === 'Edenred'" class="flex wrap gap-2 mt-3 actions">
         <Button label="Import" icon="pi pi-upload" size="small" @click="router.push({ name: 'edenred' })" />
         <Button label="Delete" icon="pi pi-trash" size="small" severity="danger" outlined @click="remove(c)" />
+      </div>
+      <div v-else-if="c.provider === 'Manual'" class="flex wrap gap-2 mt-3 actions">
+        <Button label="Balances" icon="pi pi-money-bill" size="small" severity="secondary" @click="router.push({ name: 'net-worth' })" />
       </div>
       <div v-else class="flex wrap gap-2 mt-3 actions">
         <Button :label="c.status === 'Active' ? 'Re-authorize' : 'Authorize'" icon="pi pi-lock-open" size="small"

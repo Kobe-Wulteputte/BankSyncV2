@@ -199,6 +199,71 @@ public class SyncServiceTests
         Assert.Empty(db.Transactions);
     }
 
+    [Fact]
+    public async Task Stores_one_balance_per_day_and_fetches_it_once_for_scheduled_runs()
+    {
+        await using var db = await DbWithAccountAsync();
+        _provider.Balance = new ProviderBalance(100, null);
+        await CreateSut(db).RunAsync(TestEnv.UserId, SyncTrigger.Scheduled, CancellationToken.None);
+        _provider.Balance = new ProviderBalance(80, null);
+        await CreateSut(db).RunAsync(TestEnv.UserId, SyncTrigger.Scheduled, CancellationToken.None);
+        Assert.Equal(1, _provider.BalanceCalls);
+
+        // A statement typed in today must not count as today's fetch.
+        var fetched = await db.AccountBalances.SingleAsync();
+        db.AccountBalances.Remove(fetched);
+        db.AccountBalances.Add(new AccountBalance { AccountId = fetched.AccountId, Date = new DateOnly(2020, 1, 1), Amount = 5, RecordedAt = _clock.UtcNow, IsManual = true });
+        await db.SaveChangesAsync();
+        await CreateSut(db).RunAsync(TestEnv.UserId, SyncTrigger.Scheduled, CancellationToken.None);
+        Assert.Equal(2, _provider.BalanceCalls);
+        db.AccountBalances.Remove(await db.AccountBalances.SingleAsync(b => b.IsManual));
+        await db.SaveChangesAsync();
+
+        await CreateSut(db).RunAsync(TestEnv.UserId, SyncTrigger.Manual, CancellationToken.None);
+
+        var stored = await db.AccountBalances.SingleAsync();
+        Assert.Equal((80m, new DateOnly(2026, 10, 4)), (stored.Amount, stored.Date));
+    }
+
+    [Theory]
+    [InlineData("2026-10-02", "2026-10-02")] // closing balance of the last banking day
+    [InlineData("2026-08-01", "2026-10-04")] // stale
+    [InlineData("2026-10-09", "2026-10-04")] // future
+    public async Task Balance_date_follows_a_recent_reference_date(string reference, string expected)
+    {
+        await using var db = await DbWithAccountAsync();
+        _provider.Balance = new ProviderBalance(100, DateOnly.Parse(reference));
+
+        await CreateSut(db).RunAsync(TestEnv.UserId, SyncTrigger.Manual, CancellationToken.None);
+
+        Assert.Equal(DateOnly.Parse(expected), (await db.AccountBalances.SingleAsync()).Date);
+    }
+
+    [Fact]
+    public async Task Balance_failure_keeps_the_transactions_and_only_warns()
+    {
+        await using var db = await DbWithAccountAsync();
+        _provider.Transactions["acc-1"] = [TestEnv.Tx("t1")];
+        _provider.BalanceError = new BankingProviderException("rate limited");
+
+        var run = await CreateSut(db).RunAsync(TestEnv.UserId, SyncTrigger.Manual, CancellationToken.None);
+
+        Assert.Equal(SyncStatus.Succeeded, run.Status);
+        Assert.Equal(1, run.TransactionsNew);
+        var connection = await db.BankConnections.SingleAsync();
+        Assert.Equal(ConnectionStatus.Active, connection.Status);
+        Assert.Contains("rate limited", connection.LastSyncError);
+    }
+
+    private async Task<BS2.Infrastructure.Persistence.AppDbContext> DbWithAccountAsync()
+    {
+        var db = TestEnv.NewDb(_encryptor);
+        var connection = TestEnv.NewConnection(_clock);
+        db.AddRange(connection, TestEnv.NewAccount(connection, "BE68539007547034", "acc-1", _encryptor, _clock));
+        await db.SaveChangesAsync();
+        return db;
+    }
+
     private sealed class FailingSaveDb(FakeEncryptor encryptor, int failOnCall) : BS2.Infrastructure.Persistence.AppDbContext(
         new DbContextOptionsBuilder<BS2.Infrastructure.Persistence.AppDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options, encryptor)
     {

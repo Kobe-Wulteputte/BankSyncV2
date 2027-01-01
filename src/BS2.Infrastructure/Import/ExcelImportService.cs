@@ -41,6 +41,7 @@ public sealed class ExcelImportService(IAppDbContext db, ICurrentUser user, IClo
         var bankAccounts = new Dictionary<string, Account>(StringComparer.OrdinalIgnoreCase);
 
         int imported = 0, updated = 0, skipped = 0, groupsCreated = 0, accountsCreated = 0, categoriesCreated = 0, pending = 0;
+        var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
         var reportedAliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var row in read.Rows)
@@ -86,6 +87,14 @@ public sealed class ExcelImportService(IAppDbContext db, ICurrentUser user, IClo
             }
 
             var externalId = row.ExternalId.Length > 0 ? row.ExternalId : SyntheticId(row);
+            var occurrence = occurrences[externalId] = occurrences.GetValueOrDefault(externalId) + 1;
+            if (occurrence > 1)
+            {
+                // A payment split over several rows in V1 repeats its id, and each row holds part of the amount.
+                // Only when a bank sync stored the payment does one row already hold all of it.
+                if (existingById.TryGetValue(externalId, out var whole) && whole.Source != TransactionSource.ExcelImport) { skipped++; continue; }
+                externalId = $"{externalId}#{occurrence}";
+            }
             if (existingById.TryGetValue(externalId, out var existing) && existing is null) { skipped++; continue; }
 
             var category = CategorySeed.Resolve(row.Category, categories);

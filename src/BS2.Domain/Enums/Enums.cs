@@ -39,7 +39,10 @@ public enum BankProvider
 {
     EnableBanking = 0,
     Edenred = 1,
-    Import = 2
+    Import = 2,
+
+    /// <summary>No bank behind it: the user keeps the balances, e.g. a savings account.</summary>
+    Manual = 3
 }
 
 public enum ConnectionStatus

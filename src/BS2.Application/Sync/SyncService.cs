@@ -174,6 +174,7 @@ public sealed class SyncService(
             var fresh = await AddNewAsync(connection, account, rows, ct);
             added += fresh.Count;
             await db.SaveChangesAsync(ct);
+            await SyncBalanceAsync(bank, account, run.Trigger, warnings, ct);
 
             if (classificationOptions.Value.ClassifyOnSync)
                 run.TransactionsClassified += await ClassifyAsync(fresh, ct);
@@ -201,6 +202,45 @@ public sealed class SyncService(
 
         run.ConnectionsSynced++;
         return new SyncDetailDto(bank, "Synced", connection.LastSyncError, fetched, added);
+    }
+
+    /// <summary>
+    /// Stores the account's balance; a failure is only a warning. Scheduled runs fetch it once a day because
+    /// banks allow few background calls.
+    /// </summary>
+    private async Task SyncBalanceAsync(string bank, Account account, SyncTrigger trigger, List<string> warnings, CancellationToken ct)
+    {
+        var now = clock.UtcNow;
+        if (trigger == SyncTrigger.Scheduled && await db.AccountBalances.AnyAsync(b => b.AccountId == account.Id && !b.IsManual && b.RecordedAt >= now.Date, ct))
+            return;
+
+        ProviderBalance? balance;
+        try
+        {
+            balance = await provider.GetBalanceAsync(account.ExternalAccountId!, account.Currency, ct);
+        }
+        catch (Exception ex) when (IsRecoverable(ex, ct))
+        {
+            logger.LogWarning(ex, "{Bank}/{Account}: could not fetch balance.", bank, Iban.Mask(account.Identifier));
+            warnings.Add($"{account.Identifier}: {ex.Message}");
+            return;
+        }
+        if (balance is null) return;
+
+        // A closing balance is a few days old at most (weekend, holiday); an older or future date is not
+        // trusted, so what the bank reports now always shows as the current value.
+        var today = clock.Today;
+        var date = balance.ReferenceDate is { } d && d <= today && d > today.AddDays(-7) ? d : today;
+
+        var row = await db.AccountBalances.SingleOrDefaultAsync(b => b.AccountId == account.Id && b.Date == date, ct);
+        if (row is null)
+        {
+            row = new AccountBalance { AccountId = account.Id, Date = date };
+            db.AccountBalances.Add(row);
+        }
+        row.Amount = balance.Amount;
+        row.RecordedAt = now;
+        row.IsManual = false;
     }
 
     private static SyncDetailDto Skip(SyncRun run, string bank, string message)

@@ -82,6 +82,19 @@ public class Transaction
     [JsonPropertyName("transaction_id")] public string? TransactionId { get; set; }
 }
 
+public class GetBalancesResponse
+{
+    [JsonPropertyName("balances")] public Balance[]? Balances { get; set; }
+}
+
+public class Balance
+{
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("balance_amount")] public AmountDetails? BalanceAmount { get; set; }
+    [JsonPropertyName("balance_type")] public string? BalanceType { get; set; }
+    [JsonPropertyName("reference_date")] public string? ReferenceDate { get; set; }
+}
+
 public class AmountDetails
 {
     [JsonPropertyName("currency")] public string? Currency { get; set; }

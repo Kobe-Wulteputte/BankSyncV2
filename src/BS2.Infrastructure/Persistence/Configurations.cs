@@ -112,6 +112,17 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
     }
 }
 
+public sealed class AccountBalanceConfiguration : IEntityTypeConfiguration<AccountBalance>
+{
+    public void Configure(EntityTypeBuilder<AccountBalance> b)
+    {
+        b.ToTable("account_balances");
+        b.HasKey(x => new { x.AccountId, x.Date });
+        b.Property(x => x.Amount).HasPrecision(18, 2);
+        b.HasOne(x => x.Account).WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 public sealed class TransactionConfiguration : IEntityTypeConfiguration<Transaction>
 {
     public void Configure(EntityTypeBuilder<Transaction> b)

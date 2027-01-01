@@ -54,7 +54,7 @@ watch(visible, (v) => {
 })
 
 const valid = computed(() =>
-  !!date.value && !!accountId.value && !!amount.value
+  !!date.value && !!accountId.value && amount.value !== null
   && (counterpartyName.value.trim() !== '' || description.value.trim() !== ''))
 
 async function save() {

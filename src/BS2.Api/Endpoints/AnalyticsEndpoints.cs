@@ -23,6 +23,9 @@ public static class AnalyticsEndpoints
         group.MapGet("/summary", async (HttpRequest request, AnalyticsService analytics, CancellationToken ct) =>
             Results.Ok(await analytics.SummaryAsync(QueryBinding.BindFilter(request.Query), ct)));
 
+        group.MapGet("/net-worth", async (NetWorthService netWorth, CancellationToken ct) =>
+            Results.Ok(await netWorth.GetAsync(ct)));
+
         return api;
     }
 }

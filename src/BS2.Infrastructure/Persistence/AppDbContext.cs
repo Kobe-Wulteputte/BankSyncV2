@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IFieldEncrypto
     public DbSet<TransactionGroup> TransactionGroups => Set<TransactionGroup>();
     public DbSet<BankConnection> BankConnections => Set<BankConnection>();
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<AccountBalance> AccountBalances => Set<AccountBalance>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<ClassificationRun> ClassificationRuns => Set<ClassificationRun>();
     public DbSet<PendingAuthorization> PendingAuthorizations => Set<PendingAuthorization>();

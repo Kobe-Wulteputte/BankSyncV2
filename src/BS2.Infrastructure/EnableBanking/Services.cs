@@ -122,4 +122,7 @@ public class AccountsService(HttpClient httpClient) : HttpClientService(httpClie
 
     public Task<ApiResponse<GetDetailsResponse>> GetDetailsAsync(GetDetailsRequest request, CancellationToken cancellationToken) =>
         GetAsync<GetDetailsResponse>($"accounts/{Uri.EscapeDataString(request.AccountId ?? "")}/details", cancellationToken);
+
+    public Task<ApiResponse<GetBalancesResponse>> GetBalancesAsync(string accountId, CancellationToken cancellationToken) =>
+        GetAsync<GetBalancesResponse>($"accounts/{Uri.EscapeDataString(accountId)}/balances", cancellationToken);
 }
