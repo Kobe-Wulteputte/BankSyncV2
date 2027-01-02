@@ -39,7 +39,7 @@ const fold = (buckets: Bucket[], side: string): Bucket[] => {
   return [...big, other].sort((a, b) => b.total - a.total)
 }
 
-const incomeBuckets = computed<Bucket[]>(() => {
+const incomeCategories = computed<Bucket[]>(() => {
   const byKey = new Map<string, Bucket>()
   for (const m of data.value?.income.months ?? []) {
     for (const c of m.byCategory) {
@@ -48,13 +48,16 @@ const incomeBuckets = computed<Bucket[]>(() => {
       byKey.set(c.code, b)
     }
   }
-  return fold([...byKey.values()], 'income')
+  return [...byKey.values()]
 })
+const incomeBuckets = computed(() => fold(incomeCategories.value, 'income'))
+// Income categories that cost more than they brought in, such as taxes: paid out of Income.
+const deductions = computed(() => incomeCategories.value.filter((b) => b.total < 0))
 
 // Income names carry a trailing space, so reserve those (and the fixed nodes) before naming expense nodes.
 const expenseClasses = computed(() =>
   groupByClass(data.value?.expenses.categories ?? [], [
-    'Income', 'Spent', 'Savings', 'Deficit', 'Refunds', ...incomeBuckets.value.map((b) => `${b.name} `),
+    'Income', 'Spent', 'Savings', 'Deficit', 'Refunds', ...[...incomeBuckets.value, ...deductions.value].map((b) => `${b.name} `),
   ]),
 )
 
@@ -82,6 +85,10 @@ const option = computed<EChartsOption>(() => {
   for (const b of incomeBuckets.value) {
     nodes.push({ name: `${b.name} `, itemStyle: { color: colorOf(b, '#9aa0a6') }, depth: 0 }) // trailing space: income side name must differ from an expense category with the same label
     links.push({ source: `${b.name} `, target: INCOME, value: b.total })
+  }
+  for (const b of deductions.value) {
+    nodes.push({ name: `${b.name} `, itemStyle: { color: colorOf(b, '#9aa0a6') }, depth: 2 })
+    links.push({ source: INCOME, target: `${b.name} `, value: -b.total })
   }
   nodes.push({ name: INCOME, itemStyle: { color: '#59a14f' }, depth: 1 })
   nodes.push({ name: SPENT, itemStyle: { color: '#e15759' }, depth: 2 })
