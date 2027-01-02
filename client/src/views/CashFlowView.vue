@@ -8,7 +8,7 @@ import StatTile from '@/components/StatTile.vue'
 import { useAsync, useDark } from '@/composables'
 import { useFilterStore } from '@/stores/filter'
 import { useLookupStore } from '@/stores/lookups'
-import { groupByClass, OTHER_THRESHOLD } from '@/utils/cashflow'
+import { groupByClass, OTHER_THRESHOLD, splitFlow } from '@/utils/cashflow'
 import { categoryColor, formatMoney, formatPercent } from '@/utils/format'
 
 const filter = useFilterStore()
@@ -54,12 +54,14 @@ const incomeBuckets = computed<Bucket[]>(() => {
 // Income names carry a trailing space, so reserve those (and the fixed nodes) before naming expense nodes.
 const expenseClasses = computed(() =>
   groupByClass(data.value?.expenses.categories ?? [], [
-    'Income', 'Spent', 'Savings', 'Deficit', ...incomeBuckets.value.map((b) => `${b.name} `),
+    'Income', 'Spent', 'Savings', 'Deficit', 'Refunds', ...incomeBuckets.value.map((b) => `${b.name} `),
   ]),
 )
 
 const totalIncome = computed(() => data.value?.income.total ?? 0)
 const totalExpenses = computed(() => data.value?.expenses.total ?? 0)
+// Categories refunded more than they cost have no outgoing flow; together they feed Spent instead.
+const refunds = computed(() => (data.value?.expenses.categories ?? []).reduce((s, c) => s + Math.max(-c.total, 0), 0))
 const savings = computed(() => totalIncome.value - totalExpenses.value)
 const rate = computed(() => (totalIncome.value > 0 ? savings.value / totalIncome.value : 0))
 const hasData = computed(() => incomeBuckets.value.length + expenseClasses.value.length > 0)
@@ -73,7 +75,7 @@ const option = computed<EChartsOption>(() => {
   const nodes: { name: string; itemStyle?: { color: string }; depth?: number }[] = []
   const links: { source: string; target: string; value: number }[] = []
   // Five columns: income categories -> Income (+ Deficit beside it) -> Spent / Savings -> classes -> expense categories.
-  // Income shows what came in; Spent shows what went out, fed by Income and, when short, by Deficit.
+  // Income shows what came in; Spent shows what went out, fed by Refunds, Income and, when short, by Deficit.
   const INCOME = 'Income'
   const SPENT = 'Spent'
 
@@ -84,17 +86,19 @@ const option = computed<EChartsOption>(() => {
   nodes.push({ name: INCOME, itemStyle: { color: '#59a14f' }, depth: 1 })
   nodes.push({ name: SPENT, itemStyle: { color: '#e15759' }, depth: 2 })
 
-  if (savings.value >= 0) {
-    if (totalExpenses.value > 0) links.push({ source: INCOME, target: SPENT, value: totalExpenses.value })
-    if (savings.value > 0) {
-      nodes.push({ name: 'Savings', itemStyle: { color: '#4e79a7' }, depth: 2 })
-      links.push({ source: INCOME, target: 'Savings', value: savings.value })
-    }
-  } else {
-    if (totalIncome.value > 0) links.push({ source: INCOME, target: SPENT, value: totalIncome.value })
-    nodes.push({ name: 'Deficit', itemStyle: { color: '#b07aa1' }, depth: 1 })
-    links.push({ source: 'Deficit', target: SPENT, value: -savings.value })
-  }
+  const flow = splitFlow(totalIncome.value, totalExpenses.value, refunds.value)
+  if (refunds.value > 0) nodes.push({ name: 'Refunds', itemStyle: { color: '#76b7b2' }, depth: 1 })
+  if (flow.deficit > 0) nodes.push({ name: 'Deficit', itemStyle: { color: '#b07aa1' }, depth: 1 })
+  if (flow.incomeToSavings + flow.refundsToSavings > 0) nodes.push({ name: 'Savings', itemStyle: { color: '#4e79a7' }, depth: 2 })
+  links.push(
+    ...[
+      { source: INCOME, target: SPENT, value: flow.incomeToSpent },
+      { source: 'Refunds', target: SPENT, value: flow.refundsToSpent },
+      { source: 'Deficit', target: SPENT, value: flow.deficit },
+      { source: INCOME, target: 'Savings', value: flow.incomeToSavings },
+      { source: 'Refunds', target: 'Savings', value: flow.refundsToSavings },
+    ].filter((l) => l.value > 0),
+  )
 
   for (const g of expenseClasses.value) {
     nodes.push({ name: g.node, itemStyle: { color: lookups.classColor(g.classId) }, depth: 3 })

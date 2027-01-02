@@ -17,7 +17,12 @@ public sealed record MonthlyClassDto(int? CategoryClassId, string Name, decimal 
 public sealed record SavingsResult(decimal TotalIncome, decimal TotalExpenses, decimal TotalSavings, SavingsMonthDto[] Months);
 public sealed record SavingsMonthDto(string Month, decimal Income, decimal Expenses, decimal Savings, decimal Cumulative);
 
-/// <summary>Pure aggregation over already-filtered rows. Transfers never count; expenses come out positive.</summary>
+/// <summary>
+/// Pure aggregation over already-filtered rows. The category's kind decides the side, never the sign: only
+/// Income categories are income, everything else (uncategorized too) is an expense. So money received in an
+/// expense category is subtracted from the expenses, and a category refunded more than it cost is negative.
+/// Transfers never count; expenses come out positive.
+/// </summary>
 public static class AnalyticsCalculator
 {
     private const string Uncategorized = "Uncategorized";
@@ -26,8 +31,7 @@ public static class AnalyticsCalculator
     public static ExpensesResult Expenses(IEnumerable<AnalyticsRow> rows, IEnumerable<Category> categories)
     {
         var lookup = categories.ToDictionary(c => c.Id);
-        var buckets = NetByCategory(rows)
-            .Where(b => b.Net < 0)
+        var buckets = NetByCategory(rows, income: false)
             .Select(b => (b.CategoryId, Total: -b.Net, b.Count))
             .OrderByDescending(b => b.Total)
             .ToList();
@@ -38,7 +42,7 @@ public static class AnalyticsCalculator
             var cat = b.CategoryId is { } id ? lookup.GetValueOrDefault(id) : null;
             return new ExpenseCategoryDto(
                 b.CategoryId, cat?.Code ?? Uncategorized, cat?.Name ?? Uncategorized, cat?.Color,
-                b.Total, b.Count, grand == 0 ? 0 : b.Total / grand, cat?.CategoryClassId, cat?.CategoryClass?.Name);
+                b.Total, b.Count, grand <= 0 ? 0 : b.Total / grand, cat?.CategoryClassId, cat?.CategoryClass?.Name);
         }).ToArray();
 
         var classes = result
@@ -47,7 +51,7 @@ public static class AnalyticsCalculator
             {
                 var cls = g.Key is null ? null : lookup[g.First().CategoryId!.Value].CategoryClass;
                 var total = g.Sum(c => c.Total);
-                return new ExpenseClassDto(g.Key, cls?.Name ?? Unclassed, cls?.Color, total, g.Sum(c => c.Count), grand == 0 ? 0 : total / grand);
+                return new ExpenseClassDto(g.Key, cls?.Name ?? Unclassed, cls?.Color, total, g.Sum(c => c.Count), grand <= 0 ? 0 : total / grand);
             })
             .OrderByDescending(c => c.Total)
             .ToArray();
@@ -56,27 +60,25 @@ public static class AnalyticsCalculator
     }
 
     public static MonthlyResult Income(IEnumerable<AnalyticsRow> rows, DateOnly? from, DateOnly? to, IEnumerable<Category> categories) =>
-        Monthly(rows, from, to, categories, sign: 1);
+        Monthly(rows, from, to, categories, income: true);
 
-    /// <summary>Expenses per month and category, as positive amounts; same netting rule as <see cref="Expenses"/>.</summary>
+    /// <summary>Expenses per month and category, as positive amounts; adds up to <see cref="Expenses"/>.</summary>
     public static MonthlyResult MonthlyExpenses(IEnumerable<AnalyticsRow> rows, DateOnly? from, DateOnly? to, IEnumerable<Category> categories) =>
-        Monthly(rows, from, to, categories, sign: -1);
+        Monthly(rows, from, to, categories, income: false);
 
-    /// <summary>Per month, keeps the categories whose sum has <paramref name="sign"/> and reports it as a positive total.</summary>
-    private static MonthlyResult Monthly(IEnumerable<AnalyticsRow> rows, DateOnly? from, DateOnly? to, IEnumerable<Category> categories, int sign)
+    private static MonthlyResult Monthly(IEnumerable<AnalyticsRow> rows, DateOnly? from, DateOnly? to, IEnumerable<Category> categories, bool income)
     {
         var lookup = categories.ToDictionary(c => c.Id);
-        var relevant = rows.Where(r => r.Kind != CategoryKind.Transfer && r.Amount != 0).ToList();
+        var relevant = Side(rows, income).ToList();
         var byMonth = relevant.ToLookup(r => MonthKey(r.Date));
 
-        var months = Months(relevant.Where(r => Math.Sign(r.Amount) == sign).ToList(), from, to).Select(m =>
+        var months = Months(relevant, from, to).Select(m =>
         {
-            var byCategory = NetByCategory(byMonth[m])
-                .Where(b => Math.Sign(b.Net) == sign)
+            var byCategory = NetByCategory(byMonth[m], income)
                 .Select(b =>
                 {
                     var cat = b.CategoryId is { } id ? lookup.GetValueOrDefault(id) : null;
-                    return new MonthlyCategoryDto(b.CategoryId, cat?.Code ?? Uncategorized, cat?.Name ?? Uncategorized, b.Net * sign, cat?.CategoryClassId);
+                    return new MonthlyCategoryDto(b.CategoryId, cat?.Code ?? Uncategorized, cat?.Name ?? Uncategorized, income ? b.Net : -b.Net, cat?.CategoryClassId);
                 })
                 .OrderByDescending(c => c.Total)
                 .ToArray();
@@ -94,15 +96,15 @@ public static class AnalyticsCalculator
         return new MonthlyResult(months.Sum(m => m.Total), months);
     }
 
-    /// <summary>
-    /// Sums every non-transfer row per category, so a refund lowers its category's expense and a
-    /// category lands on the expense or income side by the sign of its sum. Uncategorized rows stay
-    /// split by sign: they are unrelated entries, and netting them would hide both sides.
-    /// </summary>
-    private static IEnumerable<(int? CategoryId, decimal Net, int Count)> NetByCategory(IEnumerable<AnalyticsRow> rows) =>
-        rows.Where(r => r.Kind != CategoryKind.Transfer && r.Amount != 0)
-            .GroupBy(r => (r.CategoryId, UncategorizedIncome: r.CategoryId is null && r.Amount > 0))
-            .Select(g => (g.Key.CategoryId, g.Sum(r => r.Amount), g.Count()));
+    private static IEnumerable<AnalyticsRow> Side(IEnumerable<AnalyticsRow> rows, bool income) =>
+        rows.Where(r => r.Kind != CategoryKind.Transfer && r.Amount != 0 && (r.Kind == CategoryKind.Income) == income);
+
+    /// <summary>Signed sum per category on one side; categories that cancel out to zero are left out.</summary>
+    private static IEnumerable<(int? CategoryId, decimal Net, int Count)> NetByCategory(IEnumerable<AnalyticsRow> rows, bool income) =>
+        Side(rows, income)
+            .GroupBy(r => r.CategoryId)
+            .Select(g => (g.Key, Net: g.Sum(r => r.Amount), g.Count()))
+            .Where(b => b.Net != 0);
 
     public static SavingsResult Savings(IEnumerable<AnalyticsRow> rows, DateOnly? from, DateOnly? to)
     {
@@ -113,8 +115,8 @@ public static class AnalyticsCalculator
         var months = Months(relevant, from, to).Select(m =>
         {
             var inMonth = byMonth[m].ToList();
-            var inc = inMonth.Where(r => r.Amount > 0).Sum(r => r.Amount);
-            var exp = -inMonth.Where(r => r.Amount < 0).Sum(r => r.Amount);
+            var inc = Side(inMonth, income: true).Sum(r => r.Amount);
+            var exp = -Side(inMonth, income: false).Sum(r => r.Amount);
             cumulative += inc - exp;
             return new SavingsMonthDto(m, inc, exp, inc - exp, cumulative);
         }).ToArray();

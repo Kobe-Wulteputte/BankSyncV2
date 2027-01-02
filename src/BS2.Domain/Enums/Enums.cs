@@ -1,8 +1,8 @@
 namespace BS2.Domain.Enums;
 
 /// <summary>
-/// Drives the income/expense/savings split. Sign of the amount decides direction; kind decides
-/// whether the row participates at all (transfers between own accounts never do).
+/// Drives the income/expense/savings split: the kind decides the side, not the sign of the amount.
+/// Money received in an Expense category lowers the expenses. Transfers between own accounts never count.
 /// </summary>
 public enum CategoryKind
 {

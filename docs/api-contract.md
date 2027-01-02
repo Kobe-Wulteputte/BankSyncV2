@@ -86,7 +86,7 @@ ClassificationRunDto = {
 
 ## Analytics
 
-All accept the common filter. `Transfer`-kind categories are always excluded from income/expenses. Expense totals are returned **positive** (absolute values).
+All accept the common filter. `Transfer`-kind categories are always excluded from income/expenses. Only `Income`-kind categories are income; every other row, uncategorized too, is an expense. Expense totals are returned **positive**, with money received subtracted, so a category refunded more than it cost has a **negative** total.
 
 `GET /api/analytics/expenses` → `{ total, count, categories: [{ categoryId, code, name, color, total, count, share }] }` (`share` 0..1; uncategorized rows appear with `categoryId: null, code: "Uncategorized"`)
 

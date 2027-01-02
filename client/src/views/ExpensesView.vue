@@ -59,6 +59,9 @@ const classColorOf = (r: ExpenseClassRow) => classColor({ id: r.categoryClassId,
 const rowColor = (r: ExpenseCategoryRow | ExpenseClassRow) =>
   'code' in r ? categoryColor({ id: r.categoryId, color: r.color }) : classColorOf(r)
 
+// An area cannot be negative: what was refunded more than it cost is only in the table.
+const positive = <T extends { total: number }>(list: T[]) => list.filter((r) => r.total > 0)
+
 const categoryOption = computed<EChartsOption>(() => ({
   backgroundColor: 'transparent',
   tooltip: {
@@ -75,7 +78,7 @@ const categoryOption = computed<EChartsOption>(() => ({
       breadcrumb: { show: false },
       ...(mobile.value ? { left: 0, top: 0, right: 0, bottom: 0 } : {}),
       label: { formatter: (p) => `${p.name}\n${formatMoney(p.value as number)}` },
-      data: categoryRows.value.map((r) => ({
+      data: positive(categoryRows.value).map((r) => ({
         name: r.name,
         value: r.total,
         share: r.share,
@@ -106,14 +109,14 @@ ${formatMoney(p.value as number)}` },
         { itemStyle: { borderWidth: 24, gapWidth: 2 }, upperLabel: { show: true, height: 24 } },
         { itemStyle: { borderWidth: 1, gapWidth: 1 } },
       ],
-      data: classRows.value.map((c) => ({
+      data: positive(classRows.value).map((c) => ({
         name: c.name,
         value: c.total,
         share: c.share,
         classId: c.categoryClassId,
         isClass: true,
         itemStyle: { color: classColorOf(c), borderColor: classColorOf(c) },
-        children: categoryRows.value
+        children: positive(categoryRows.value)
           .filter((r) => r.categoryClassId === c.categoryClassId)
           .map((r) => ({
             name: r.name,
@@ -171,7 +174,7 @@ function onRowClick(row: ExpenseCategoryRow | ExpenseClassRow) {
           <span class="dot" :style="{ background: rowColor(r) }" />
           <span class="grow col gap-1" style="min-width: 0">
             <span class="flex between gap-2"><span class="truncate">{{ r.name }}</span><span class="amount">{{ formatMoney(r.total) }}</span></span>
-            <span class="share-bar"><span :style="{ width: `${r.share * 100}%`, background: rowColor(r) }" /></span>
+            <span class="share-bar"><span :style="{ width: `${Math.min(Math.max(r.share, 0), 1) * 100}%`, background: rowColor(r) }" /></span>
             <span class="flex between muted small"><span>{{ r.count }} transactions</span><span>{{ formatPercent(r.share) }}</span></span>
           </span>
           <i class="pi pi-chevron-right muted small" />

@@ -1,9 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { groupByClass, uniqueName, type ExpenseCat } from '@/utils/cashflow'
+import { groupByClass, splitFlow, uniqueName, type ExpenseCat } from '@/utils/cashflow'
 import { classColor, PALETTE, UNCATEGORIZED_COLOR } from '@/utils/format'
 
 const cat = (code: string, total: number, classId: number | null, className: string | null = null): ExpenseCat => ({
   code, name: code, categoryId: 1, categoryClassId: classId, categoryClassName: className, total,
+})
+
+describe('splitFlow', () => {
+  it.each([
+    // income, expenses, refunds: [to spent: income, refunds, deficit], [to savings: income, refunds]
+    ['saving', 1000, 600, 50, [600, 50, 0], [400, 0]],
+    ['deficit', 500, 600, 50, [500, 50, 100], [0, 0]],
+    ['refunded more than spent', 500, -100, 150, [0, 50, 0], [500, 100]],
+    ['no income', 0, 80, 0, [0, 0, 80], [0, 0]],
+  ])('%s: both ends add up', (_, income, expenses, refunds, toSpent, toSavings) => {
+    const f = splitFlow(income, expenses, refunds)
+    expect([f.incomeToSpent, f.refundsToSpent, f.deficit]).toEqual(toSpent)
+    expect([f.incomeToSavings, f.refundsToSavings]).toEqual(toSavings)
+    expect(f.incomeToSavings + f.refundsToSavings - f.deficit).toBe(income - expenses)
+  })
 })
 
 describe('groupByClass', () => {

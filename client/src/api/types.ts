@@ -256,7 +256,7 @@ export interface MonthlyMonth {
   byCategory: MonthlyByCategory[]
   byClass: MonthlyByClass[]
 }
-/** Income or expenses per month, totals positive either way. */
+/** Income or expenses per month, positive either way; an expense refunded more than it cost is negative. */
 export interface MonthlyAnalytics {
   total: number
   months: MonthlyMonth[]

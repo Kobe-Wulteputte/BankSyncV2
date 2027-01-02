@@ -27,6 +27,24 @@ export interface ClassNode {
 export const UNCLASSED = 'Unclassed'
 export const OTHER_THRESHOLD = 0.01
 
+/**
+ * Splits the money over the links between Income, Refunds, Deficit, Spent and Savings. `refunds` is the sum of the
+ * categories that were refunded more than they cost; `expenses` already has it subtracted. Refunds pay first.
+ */
+export function splitFlow(income: number, expenses: number, refunds: number) {
+  const spent = expenses + refunds
+  const refundsToSpent = Math.min(refunds, spent)
+  const rest = spent - refundsToSpent
+  const incomeToSpent = Math.min(Math.max(income, 0), rest)
+  return {
+    refundsToSpent,
+    refundsToSavings: refunds - refundsToSpent,
+    incomeToSpent,
+    incomeToSavings: Math.max(income, 0) - incomeToSpent,
+    deficit: rest - incomeToSpent,
+  }
+}
+
 /** Appends trailing spaces until `name` is not in `taken`, then reserves it. */
 export function uniqueName(name: string, taken: Set<string>): string {
   let n = name

@@ -55,4 +55,4 @@ Prices come from Yahoo Finance by ISIN (`YahooPriceProvider`), converted to EUR.
 
 ## Income / expense rules
 
-`TransactionRules.IsExpense`: amount < 0 and category kind != Transfer. `IsIncome`: amount > 0 and kind != Transfer. Uncategorized rows count by sign. Reimbursed rows are included unless the filter excludes them.
+The category's kind decides the side, never the sign (`AnalyticsCalculator`). Only `Income` categories are income. All other rows, uncategorized ones too, are expenses; money received there is subtracted, so a category can be negative in a month. `Transfer` never counts. Income minus expenses is always the savings. Reimbursed rows are included unless the filter excludes them.
